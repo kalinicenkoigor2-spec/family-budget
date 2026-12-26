@@ -211,7 +211,14 @@ function cashCoverage(state,balances,plan){
  const bufferTarget=state.settings.buffer||0,bufferFunded=Math.min(bufferTarget,unallocated);
  return {required,funded,deficit,percent:required?funded/required*100:100,accounts,bufferTarget,bufferFunded,bufferDeficit:bufferTarget-bufferFunded,free:unallocated-bufferFunded};
 }
-function calc(state,asOf=today(),mode=state.settings.mode,scenario=null,options={}){
+// All scenarios with the same date and requested occurrence horizon share
+// the same immutable calendar snapshot. Never cache across edits or days.
+function forecastOccurrences(state,asOf,horizonDays){
+ const firstNominal=state.rules.reduce((d,r)=>r.enabled!==false&&r.start<d?r.start:d,asOf);
+ const earlier=add(firstNominal,-2),start=validDate(earlier)?earlier:firstNominal;
+ return instances(state,start,add(asOf,horizonDays===365?427:371),false,asOf);
+}
+function calc(state,asOf=today(),mode=state.settings.mode,scenario=null,options={},openOccurrences=null){
  if(!validDate(asOf))fail('Неверная дата расчёта');
  const balances=dict(), spendable=new Set(), idx=new Map(), addDays=n=>add(asOf,n);
  for(const a of state.accounts){balances[a.id]=a.asOf<=asOf?a.opening:0;idx.set(a.id,a);if(a.spendable)spendable.add(a.id)}
@@ -230,9 +237,7 @@ function calc(state,asOf=today(),mode=state.settings.mode,scenario=null,options=
  }
  if(scenario?.account&&scenario.extra)balances[scenario.account]-=scenario.extra;
  const total=Object.values(balances).reduce(plus,0);
- const firstNominal=state.rules.reduce((d,r)=>r.enabled!==false&&r.start<d?r.start:d,asOf);
- const earlier=add(firstNominal,-2),start=validDate(earlier)?earlier:firstNominal;
- const open=instances(state,start,addDays(options.horizonDays===365?427:371),false,asOf);
+ const open=openOccurrences??forecastOccurrences(state,asOf,options.horizonDays);
  // A scenario moves only still-pending income, never actual receipts or bills.
  const delay=Number.isSafeInteger(options.incomeDelay)?Math.max(0,Math.min(30,options.incomeDelay)):0;
  const pending=open.filter(o=>o.kind==='expense'||o.date>=asOf).map(o=>{
@@ -327,7 +332,7 @@ function calc(state,asOf=today(),mode=state.settings.mode,scenario=null,options=
  for(let i=0;i<forecast.length;i++){const out=Math.max(0,cap-spent)+Math.max(0,i)*cap;forecast[i].safeBalance=forecast[i].budgetBalance-out}
  const forecastReserve=Math.max(0,startSpend-minPure), coverage=cashCoverage(state,balances,plan), billReserve=coverage.required,reserve=billReserve+buffer,free=coverage.free;
  if(limit){const rows=applied.slice(0,limit.count);limit.income=rows.filter(o=>o.kind==='income'&&o.spendable).reduce((a,o)=>plus(a,o.amount),0);limit.expense=rows.filter(o=>o.kind==='expense'&&o.spendable&&!o.internalTransfer).reduce((a,o)=>plus(a,o.amount),0);delete limit.count;}
- return {futureByAccount,minPure,excludedShortfalls,uncertainIncome:expectedReceipts.filter(o=>o.expectedAmount>o.amount).map(o=>({id:o.id,date:o.date,amount:o.expectedAmount,minimum:o.amount,name:o.name,account:o.account})),scenarioFits:scenario?capacity>=0&&!shortfall:null,scenarioCapacity:scenario?(shortfall?0:Math.max(0,capacity)):null,total,reserve,billReserve,forecastReserve,coverage,buffer,startSpend,free,cap,spent,spentTotal,spentBudgetTotal,left,limit,plan,excludedIncome,days,daysToIncome,shortfall,futureShortfall,nextIncome,nextBill,balances,forecast,snapshots:{30:forecast[29].balance,60:forecast[59].balance,90:forecast[89].balance},budgetSnapshots:{30:forecast[29].budgetBalance,60:forecast[59].budgetBalance,90:forecast[89].budgetBalance},end,plannedExpenses,plannedIncome,horizonCash,tailExpenses,tailEnd,nextSalary,nextForecastIncome,lateIncome:open.filter(o=>o.kind==='income'&&o.date<asOf&&spendable.has(o.account))}
+ return {futureByAccount,minPure,excludedShortfalls,uncertainIncome:expectedReceipts.filter(o=>o.expectedAmount>o.amount).map(o=>({id:o.id,date:o.date,amount:o.expectedAmount,minimum:o.amount,name:o.name,account:o.account})),scenarioFits:scenario?capacity>=0&&!shortfall:null,scenarioCapacity:scenario?(shortfall?0:Math.max(0,capacity)):null,total,reserve,billReserve,forecastReserve,coverage,buffer,startSpend,free,cap,spent,spentTotal,spentBudgetTotal,left,limit,plan,excludedIncome,days,daysToIncome,shortfall,futureShortfall,nextIncome,nextBill,balances,forecast,snapshots:{30:forecast[29].balance,60:forecast[59].balance,90:forecast[89].balance},budgetSnapshots:{30:forecast[29].budgetBalance,60:forecast[59].budgetBalance,90:forecast[89].budgetBalance},end,plannedExpenses,plannedIncome,horizonCash,tailExpenses,tailEnd,nextSalary,nextForecastIncome,lateIncome:open.filter(o=>o.kind==='income'&&o.date<asOf&&spendable.has(o.account)).map(o=>({...o}))}
 }
 // A descriptive spending rate, not a promise: only completed days, only
 // participating accounts, and never an already scheduled mandatory payment.
@@ -401,12 +406,14 @@ function projectionSummary(calcResult,rate,days=30){
 // scenario is still visible, not presented as cash or guaranteed income.
 const STRESS_DELAY=7, LIMIT_DAYS=90;
 function budgetView(state,date=today()){
- const forecast=calc(state,date,'auto'), protection=calc(state,date,'guard',null,{guardToIncome:true}), stress=calc(state,date,'auto',null,{incomeDelay:STRESS_DELAY});
- const limitPlan=calc(state,date,'auto',null,{horizonDays:LIMIT_DAYS});
+ if(!validDate(date))fail('Неверная дата расчёта');
+ const open=forecastOccurrences(state,date);
+ const forecast=calc(state,date,'auto',null,{},open), protection=calc(state,date,'guard',null,{guardToIncome:true},open), stress=calc(state,date,'auto',null,{incomeDelay:STRESS_DELAY},open);
+ const limitPlan=calc(state,date,'auto',null,{horizonDays:LIMIT_DAYS},open);
  const nextFunding=protection.nextForecastIncome;
  // Seven-day forecast remains independent even when not used to set the limit.
  const guardDelay=[0,3,7].includes(state.settings.delayGuard)?state.settings.delayGuard:0;
- const delayGuard=guardDelay?calc(state,date,'auto',null,{horizonDays:LIMIT_DAYS,incomeDelay:guardDelay}):limitPlan;
+ const delayGuard=guardDelay?calc(state,date,'auto',null,{horizonDays:LIMIT_DAYS,incomeDelay:guardDelay},open):limitPlan;
  const v=protection.coverage, blocked=Math.max(0,forecast.startSpend-v.funded-v.bufferFunded-v.free);
  // A purchase today must be feasible in EVERY selected scenario on the
  // same account. Each scenario permits adaptive allocation on later days.

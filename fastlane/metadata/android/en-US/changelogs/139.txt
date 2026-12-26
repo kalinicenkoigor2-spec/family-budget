@@ -1,0 +1,1 @@
+Faster forecast calculation for long histories by sharing one calendar snapshot across scenarios. Financial formulas, results, data and design are unchanged.
