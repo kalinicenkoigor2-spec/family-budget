@@ -1,0 +1,11 @@
+/build/
+/dist/
+*.apk
+*.jks
+*.p12
+*.keystore
+*.fbk
+*.db
+*.sqlite
+*-password.txt
+local.properties

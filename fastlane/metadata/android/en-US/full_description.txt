@@ -1,0 +1,5 @@
+Family Budget is an offline personal and household budget planner. The interface is currently in Russian.
+
+Track accounts, income, expenses, own-account transfers and upcoming bills. Estimate a daily spending limit using dated cash flows, an emergency buffer and a 90-day forecast. Compare delayed-income scenarios, plan a year ahead, track savings goals and loans, and reconcile account balances. Local bill reminders, optional PIN access and JSON or password-protected FBK backups are available.
+
+No advertisements, subscriptions, accounts, telemetry or network access. Financial data stay on the device unless you export them. Forecasts depend on the data entered and are not guarantees.

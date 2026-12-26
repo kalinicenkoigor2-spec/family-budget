@@ -1,2 +1,21 @@
-# family-budget
-Offline Android family budget, daily spending limit and cash-flow forecast (MIT).
+# Family Budget · Семейный бюджет
+
+Offline Android budgeting for household income, expenses, scheduled bills, savings and a safe daily spending limit. The calculation considers dated cash flows and balances over 90 days. It does not connect to banks, contain ads, require an account or collect telemetry.
+
+## Build and verification
+
+Source code: MIT (see LICENSE.txt). Android 8+ (API 26), target API 35. No external runtime libraries.
+
+The 1.2.16 release (version code 136) was built with Android SDK Platform 35 revision 2, Build Tools 35.0.1, Eclipse ECJ 3.40.0, OpenJDK 21, Python 3 and Info-ZIP zip. Download the Android SDK and ECJ from their official repositories. Set `ANDROID_HOME` and `ECJ_JAR` to the SDK and compiler; then run `./build-unsigned.sh`. The output is `dist/FamilyBudget-unsigned.apk`; the script never loads a signing key. The legacy ZIP normalizer reproduces the published 1.2.16 archive layout so that the original developer signature can be verified without the private key.
+
+ECJ 3.40.0 Maven coordinates: `org.eclipse.jdt:ecj:3.40.0`.
+ECJ JAR SHA-256: `05cc22a24e7982970f63a405fc6c820bc80b806f27f3c5a6236fc475f8f7152b`.
+Android platform android.jar SHA-256: `4566663c3876e022b4fa4ced8c8697c4ab1688267f090114fd92d027b32e619b`.
+
+Original developer APK: SHA-256 `13a0058881df862ff2a1749cb34e8ce61cc62d96a2d9f869690665490a9634f5`. Signing certificate SHA-256 `eab1997b9895550952fb2fddbd4f33bebc93815ca219b08155bac321c7d835bb`.
+
+Use `apksigcopier compare --unsigned <signed-apk> dist/FamilyBudget-unsigned.apk` with `apksigner` on PATH. Local verification reproduced the original signed file byte-for-byte; independent F-Droid verification is still required. `node --test tests/*.test.cjs` runs synthetic smoke checks. No personal data or production backups are included.
+
+## Privacy and updates
+
+All financial data are entered by the user and kept in the app's local SQLite database. The user can export JSON or an optionally encrypted FBK backup through Android's file picker. A PIN protects access to the interface, not the database at rest. The application does not request the INTERNET permission. Notifications are optional local bill reminders. Before updating, make a complete backup. Install developer-signed updates over the existing installation; do not uninstall it to resolve a signature mismatch. Forecasts are estimates based on the entered data, not a financial guarantee.
