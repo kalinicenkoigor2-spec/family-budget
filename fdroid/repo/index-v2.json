@@ -1,10 +1,10 @@
 {
   "repo": {
     "name": {
-      "en-US": "Семейный бюджет · Family Budget"
+      "en-US": "Поделки"
     },
     "description": {
-      "en-US": "Official developer-signed releases of the offline Family Budget application. Независимый репозиторий разработчика для F-Droid, не основной каталог F-Droid.org."
+      "en-US": "Независимый репозиторий приложений разработчика. Подписанные обновления; не основной каталог F-Droid.org."
     },
     "icon": {
       "en-US": {
@@ -14,7 +14,7 @@
       }
     },
     "address": "https://kalinicenkoigor2-spec.github.io/family-budget/fdroid/repo",
-    "timestamp": 1798321128000,
+    "timestamp": 1798322415000,
     "categories": {
       "Money": {
         "name": {
