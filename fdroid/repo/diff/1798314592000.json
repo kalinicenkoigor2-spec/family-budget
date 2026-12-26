@@ -1,0 +1,41 @@
+{
+  "repo": {
+    "timestamp": 1798315012000
+  },
+  "packages": {
+    "ru.familybudget.categories": {
+      "versions": {
+        "c6c3f15bd7d6d76613170b34b30218ddfa0dcea4bf9270b1ec4b05bc9512b7a5": null,
+        "794b47cbc2e0e40ec5f7c9de8a094eca14c05ed55bb7a82fd747954479dcf47b": {
+          "added": 1798314377000,
+          "file": {
+            "name": "/ru.familybudget.categories_138.apk",
+            "sha256": "794b47cbc2e0e40ec5f7c9de8a094eca14c05ed55bb7a82fd747954479dcf47b",
+            "size": 111367
+          },
+          "manifest": {
+            "versionName": "1.2.18",
+            "versionCode": 138,
+            "usesSdk": {
+              "minSdkVersion": 26,
+              "targetSdkVersion": 35
+            },
+            "signer": {
+              "sha256": [
+                "eab1997b9895550952fb2fddbd4f33bebc93815ca219b08155bac321c7d835bb"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
