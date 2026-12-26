@@ -37,7 +37,7 @@ public final class MainActivity extends Activity {
  }
  void bars(){
   boolean dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-  getWindow().setStatusBarColor(dark?0xff111c18:0xfff1f8f2);getWindow().setNavigationBarColor(dark?0xff111c18:0xfff1f8f2);
+  getWindow().setStatusBarColor(dark?0xff14191e:0xfff5f6f7);getWindow().setNavigationBarColor(dark?0xff14191e:0xfff5f6f7);
   getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
  }
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);bars();}
@@ -72,15 +72,15 @@ public final class MainActivity extends Activity {
  void showRendererRecovery(){
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setGravity(Gravity.CENTER_VERTICAL);layout.setPadding(dp(32),dp(28),dp(32),dp(28));
   boolean dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-  TextView title=new TextView(this);title.setText("Экран бюджета остановился");title.setTextSize(25);title.setTextColor(dark?0xffe6f4eb:0xff142822);layout.addView(title);
-  TextView note=new TextView(this);note.setText("Системный компонент Android WebView завершил работу. Уже сохранённые операции остаются в локальной базе. Несохранённые поля могут быть потеряны. Открой бюджет заново. Если ошибка повторится, обнови Android System WebView.");note.setTextSize(16);note.setTextColor(dark?0xffc7d6cf:0xff42564d);note.setPadding(0,dp(12),0,dp(20));layout.addView(note);
+  TextView title=new TextView(this);title.setText("Экран бюджета остановился");title.setTextSize(25);title.setTextColor(dark?0xfff1f3f5:0xff20262c);layout.addView(title);
+  TextView note=new TextView(this);note.setText("Системный компонент Android WebView завершил работу. Уже сохранённые операции остаются в локальной базе. Несохранённые поля могут быть потеряны. Открой бюджет заново. Если ошибка повторится, обнови Android System WebView.");note.setTextSize(16);note.setTextColor(dark?0xffbec7d0:0xff5c6570);note.setPadding(0,dp(12),0,dp(20));layout.addView(note);
   Button retry=new Button(this);retry.setText("Открыть бюджет заново");retry.setOnClickListener(v->{if(hasPin())showLocked();else build();});layout.addView(retry);
   installView(layout);
  }
  void installView(View content){
   FrameLayout root=new FrameLayout(this);
   boolean dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-  root.setBackgroundColor(dark?0xff111c18:0xfff1f8f2);
+  root.setBackgroundColor(dark?0xff14191e:0xfff5f6f7);
   root.addView(content,new FrameLayout.LayoutParams(-1,-1));
   if(Build.VERSION.SDK_INT>=35){
    root.setOnApplyWindowInsetsListener((v,insets)->{

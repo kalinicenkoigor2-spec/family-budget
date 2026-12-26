@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Normalize ZIP layout to the historical FamilyBudget 1.2.16 release.
+"""Normalize Android stored-entry alignment metadata without signing.
 
-Only ZIP metadata is changed: payloads remain compressed exactly as produced by
-Android build tools. A fixed ZIP timestamp, file mode and uid/gid avoid host
-metadata differences. The Android alignment extra field is the one written by
-apksigner in the historical release. No APK signing material is used.
+Preserves all compressed payload bytes and central-directory metadata. This
+writes the same Android alignment extra field as apksigner so a reproducible
+unsigned build can be verified with apksigcopier. No private key is used.
 """
 import io, struct, sys, zipfile
 from pathlib import Path
@@ -40,10 +39,6 @@ with zipfile.ZipFile(io.BytesIO(data)) as archive:
         extra = data[cursor+46+n:cursor+46+n+e]
         comment = data[cursor+46+n+e:cursor+46+n+e+c]
         cursor += 46+n+e+c
-        if i.filename == 'classes.dex':
-            # The legacy packaging used the conventional user and group 1000.
-            extra = bytes.fromhex('5554050003e1da2f6b75780b000104e803000004e8030000')
-            struct.pack_into('<H', h, 30, len(extra))
         struct.pack_into('<I', h, 42, offsets[i.filename])
         out += h+name+extra+comment
     central_size=len(out)-central_start
