@@ -14,7 +14,7 @@
       }
     },
     "address": "https://kalinicenkoigor2-spec.github.io/family-budget/fdroid/repo",
-    "timestamp": 1798307742000,
+    "timestamp": 1798313081000,
     "categories": {
       "Money": {
         "name": {
@@ -26,13 +26,13 @@
   "packages": {
     "ru.familybudget.categories": {
       "metadata": {
-        "added": 1798307742000,
+        "added": 1798313081000,
         "categories": [
           "Money"
         ],
         "changelog": "https://github.com/kalinicenkoigor2-spec/family-budget/releases",
         "issueTracker": "https://github.com/kalinicenkoigor2-spec/family-budget/issues",
-        "lastUpdated": 1798307742000,
+        "lastUpdated": 1798313081000,
         "license": "MIT",
         "sourceCode": "https://github.com/kalinicenkoigor2-spec/family-budget",
         "screenshots": {
@@ -40,18 +40,23 @@
             "ru-RU": [
               {
                 "name": "/ru.familybudget.categories/ru-RU/phoneScreenshots/01-overview.jpg",
-                "sha256": "60d890e109457d2b26686e4b34a219ff3858c6aa92360b76ad70c5ff5f6842d8",
-                "size": 99599
+                "sha256": "07fadc686349904117360cf516bb6060dc5b1b55fc8b4bf79bd9dc4029438bf1",
+                "size": 98094
               },
               {
                 "name": "/ru.familybudget.categories/ru-RU/phoneScreenshots/02-calendar.jpg",
-                "sha256": "4d297b6ab53f12b6fa5e016384ebd1815bd32edccb371b4b700459ef70c4bae4",
-                "size": 69499
+                "sha256": "b930ddfc3f7705494a4512d9e2b5e979985c88b226badf5ddd30d804de33c98d",
+                "size": 68361
               },
               {
                 "name": "/ru.familybudget.categories/ru-RU/phoneScreenshots/03-analytics.jpg",
-                "sha256": "ab6b493714affc3c31640422bdf946020046cdc2811daae654f602def5906c71",
-                "size": 93841
+                "sha256": "fc7780076de63fc0b8a035943952db9d063e2261d2f9b69a9da4787c94eee087",
+                "size": 92889
+              },
+              {
+                "name": "/ru.familybudget.categories/ru-RU/phoneScreenshots/04-dark.jpg",
+                "sha256": "86d97a8f798c5133e7694e0bdb7dcb70575ac7310e40fe90aa54a3647507bf95",
+                "size": 97289
               }
             ]
           }
@@ -84,16 +89,16 @@
         "preferredSigner": "eab1997b9895550952fb2fddbd4f33bebc93815ca219b08155bac321c7d835bb"
       },
       "versions": {
-        "13a0058881df862ff2a1749cb34e8ce61cc62d96a2d9f869690665490a9634f5": {
-          "added": 1798307742000,
+        "64c17e378baf97ba7a3b88c5cc1e29b77ed67e4760e26c95a49af22c1a863fea": {
+          "added": 1798313081000,
           "file": {
-            "name": "/ru.familybudget.categories_136.apk",
-            "sha256": "13a0058881df862ff2a1749cb34e8ce61cc62d96a2d9f869690665490a9634f5",
-            "size": 107295
+            "name": "/ru.familybudget.categories_137.apk",
+            "sha256": "64c17e378baf97ba7a3b88c5cc1e29b77ed67e4760e26c95a49af22c1a863fea",
+            "size": 111367
           },
           "manifest": {
-            "versionName": "1.2.16",
-            "versionCode": 136,
+            "versionName": "1.2.17",
+            "versionCode": 137,
             "usesSdk": {
               "minSdkVersion": 26,
               "targetSdkVersion": 35
