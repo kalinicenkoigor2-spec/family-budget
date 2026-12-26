@@ -2,6 +2,12 @@
 
 Offline Android budgeting for household income, expenses, scheduled bills, savings and a safe daily spending limit. The calculation considers dated cash flows and balances over 90 days. It does not connect to banks, contain ads, require an account or collect telemetry.
 
+## Install and updates
+
+[Download signed APK](https://github.com/kalinicenkoigor2-spec/family-budget/releases/latest) · [Connect independent F-Droid repository](https://kalinicenkoigor2-spec.github.io/family-budget/). The developer's independent repository is not the main F-Droid.org catalog. Its signed v2 index and APK were verified from the live HTTPS endpoint.
+
+Скачать приложение и подключить обновления: [Семейный бюджет](https://kalinicenkoigor2-spec.github.io/family-budget/).
+
 ## Build and verification
 
 Source code: MIT (see LICENSE.txt). Android 8+ (API 26), target API 35. No external runtime libraries.
