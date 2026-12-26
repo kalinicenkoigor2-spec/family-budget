@@ -13,6 +13,7 @@ const formatDate=(d,year=false)=>d?e(new Intl.DateTimeFormat('ru-RU',{day:'numer
 const monthName=m=>e(new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T12:00:00Z')));
 const kindName={expense:'Расход',income:'Доход',transfer:'Перевод'};
 const statusName={planned:'Запланировано',expected:'Ожидается',late:'Просрочено',paid:'Оплачено',received:'Получено',skipped:'Пропущено'};
+let lastNativeTheme='system';
 let state, page='overview', step=0, selected=B.today(), month=selected.slice(0,7), bootError='',rawRecovery='', filterKind='', filterText='', calFilter='', chartDays=90, chartPace='limit', timer, lastFocused, shownDate;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const select=(name,opts,value)=>'<select name="'+name+'">'+opts.map(([k,v])=>'<option value="'+e(k)+'"'+(String(k)===String(value)?' selected':'')+'>'+e(v)+'</option>').join('')+'</select>';
@@ -132,10 +133,10 @@ function forecastRows(view,days=30){
 function overview(){
  const v=B.budgetView(state,today()), c=v.forecast,g=v.protection,r=v.recommendation, k=g.coverage, l=v.limitPlan;
  const end=B.add(c.end,-1);
- let out='<section class="hero"><div class="eyebrow">'+ico('shield')+'Можно ещё потратить сегодня</div><div class="hero-value nums" id="today-left">'+RUB(r.left)+'</div><div class="hero-summary">'+(r.left>0?'Доходы по выбранным суммам, обязательные платежи и подушка учтены.':r.over?'Сегодняшний лимит уже превышен.':'Свободного лимита на сегодня нет.')+'</div>'+
+ let out='<section class="hero"><div class="eyebrow">'+ico('shield')+'Можно ещё потратить сегодня</div><div class="hero-value nums" id="today-left">'+RUB(r.left)+'</div><div class="hero-summary">'+(r.left>0?'С учётом платежей и подушки.':r.over?'Сегодняшний лимит превышен.':'Свободного лимита на сегодня нет.')+'</div>'+
  '<div class="hero-line"><div>'+small('Лимит на день · 90 дн.')+'<b class="nums" id="daily-cap">'+RUB(r.cap)+'</b></div><div>'+small('Обычные траты сегодня')+'<b class="nums" id="daily-spent">'+RUB(c.spent)+'</b></div></div>'+
  (r.over?'<div class="hero-warning">Сверх лимита на <b>'+RUB(r.over)+'</b></div>':'')+
- '<div class="hero-summary">'+('Проверен прогноз до '+formatDate(B.add(l.end,-1))+' Запас на задержку: '+(v.guardDelay?v.guardDelay+' дней':'0 дней (по графику)')+'. '+(r.reason==='stress'?'Запас ограничивает лимит.':r.reason==='cash'?(v.nextFunding?'Лимит защищает деньги до ближайшего поступления.':'Лимит защищает имеющиеся деньги.') :r.reason==='joint'?'Свободные деньги должны быть на счетах, доступных во всех сценариях.':'Лимит учитывает даты доходов и платежей.'))+'</div><div class="hero-tools">'+btn('why-limit','Как рассчитан лимит','limit-help')+'</div></section>';
+ '<div class="hero-summary">Проверен прогноз до '+formatDate(B.add(l.end,-1))+' · '+(v.guardDelay?'Запас '+v.guardDelay+' дн.':'0 дней (по графику)')+'</div><div class="hero-tools">'+btn('why-limit','Как рассчитан лимит','limit-help')+'</div></section>';
  const health=B.dataHealth(state,today());
  if(health.stale){const stale=health.accounts.filter(a=>a.stale);out+='<section class="note"><b>Проверь фактический остаток</b>'+stale.map(a=>e(accName(a.id))+': '+(a.needsReview?'нужна повторная сверка после исправления старых данных':a.verified?'сверка '+formatDate(a.verified,true):'сверка не отмечена')).join('<br>')+'. Лимит основан на внесённых данных, не на банке. '+btn('tab','Счета','smallbtn outline','settings')+'</section>';}
  const uncertain=l.uncertainIncome.filter(o=>o.date<=l.tailEnd);
@@ -153,8 +154,8 @@ function overview(){
  const bar='<div class="coverage-head"><span>Покрытие обязательных платежей</span><strong class="'+(k.deficit?'negative':'positive')+'">'+e(pct)+'%</strong></div>'+
  '<div class="coverage-track" role="progressbar" aria-label="Обеспеченность платежей" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+k.percent+'" aria-valuetext="'+e(pct)+'%"><div class="coverage-fill" data-percent="'+k.percent+'" style="width:'+k.percent+'%"></div></div>';
  out+=card('Деньги на счетах','<div class="cash-total">'+small('Фактический баланс · счета в расчёте')+'<strong class="nums">'+RUB(c.startSpend)+'</strong></div>'+
- small(period+' Ни одного будущего дохода в этой сумме нет. '+(state.rules.some(r=>r.to&&r.enabled!==false)?'В прогнозе учтены запланированные переводы; в фактическом резерве только имеющиеся деньги.':''))+allocation+
- '<div class="cash-explain">'+small('На жизнь на весь период: '+formatDate(today())+' — '+formatDate(B.add(g.end,-1))+' ('+e(g.days)+' дн.). Платежи зарезервированы по '+formatDate(g.end)+' включительно. Это не дневной лимит.')+'</div>'+
+ small(period+' · без будущих доходов. '+(state.rules.some(r=>r.to&&r.enabled!==false)?'В прогнозе учтены запланированные переводы; в фактическом резерве только имеющиеся деньги.':''))+allocation+
+ '<div class="cash-explain">'+small('На жизнь: '+formatDate(today())+' — '+formatDate(B.add(g.end,-1))+' ('+e(g.days)+' дн.), не дневной лимит. Платежи по '+formatDate(g.end)+' включительно.')+'</div>'+
  (k.required?bar+small('Необходимый резерв по '+formatDate(g.end)+': '+RUB(k.required)+'.'):small('До '+formatDate(g.end)+' обязательных платежей нет.'))+
  (k.deficit?grouped(row('Дефицит резерва','Нужны деньги на счёте платежа','<b class="negative">'+RUB(k.deficit)+'</b>')):'')+
  (k.bufferDeficit?grouped(row('Не хватает до подушки','Цель '+RUB(k.bufferTarget),'<b class="negative">'+RUB(k.bufferDeficit)+'</b>')):'')+
@@ -289,11 +290,14 @@ function analytics(){
  const last30=state.tx.filter(t=>t.date>=B.add(today(),-29)&&t.date<=today());
  let out=card('Прогноз остатка бюджета','<div class="chips">'+[30,60,90].map(n=>chip('chart-days',n+' дней',String(n),chartDays===n)).join('')+'</div>'+
  (view.history.rate!==null?'<div class="chips">'+chip('chart-pace','По лимиту','limit',!historical)+chip('chart-pace','По истории','history',historical)+'</div>':'')+
- small('Темп расходов: '+RUB(rate)+'/день · '+(historical?(view.historyModel.ready?view.historyModel.name:'среднее по записям'):'тот же 90-дневный лимит, что на обзоре'))+chart(graphPoints,c.buffer)+small('Зелёный: доходы по плану. Коричневый пунктир: +7 дней. Серая линия — 0 ₽. '+(c.buffer?'Золотая линия — подушка '+RUB(c.buffer)+'. ':'')+'График показывает общий остаток счетов в расчёте на конец дня. Лимит дополнительно защищает каждый счёт отдельно.')+
+ '<div class="chart-rate small">Темп расходов: '+RUB(rate)+'/день · '+(historical?(view.historyModel.ready?view.historyModel.name:'среднее по записям'):'тот же 90-дневный лимит')+'</div>'+chart(graphPoints,c.buffer)+
+ '<div class="chart-key"><span><i></i>Доходы по плану</span><span><i class="delay"></i>Задержка +7 дней</span><span><i class="zero"></i>0 ₽</span>'+(c.buffer?'<span><i class="hold"></i>Подушка '+RUB(c.buffer)+'</span>':'')+'</div>'+ 
+ 
  grouped(row('Минимум по плану',formatDate(normalSummary.minimumDate),RUB(normalSummary.minimum))+row('Минимум при задержке',formatDate(delaySummary.minimumDate),RUB(delaySummary.minimum)))+
  (normalSummary.minimum<c.buffer?'<p class="note danger">По плану возможно снижение ниже подушки.</p>':'')+(delaySummary.minimum<c.buffer?'<p class="note">При задержке возможно снижение ниже подушки.</p>':'')+
  accountWarning(view.limitPlan,normalSummary,'По графику доходов')+accountWarning(stressLong,delaySummary,'При задержке 7 дней')+
- (c.futureShortfall&&c.futureShortfall.date<=B.add(today(),chartDays-1)?small('Риск отдельного платежа: '+formatDate(c.futureShortfall.date)+' · '+RUB(c.futureShortfall.amount)+'.'):''));
+ (c.futureShortfall&&c.futureShortfall.date<=B.add(today(),chartDays-1)?small('Риск отдельного платежа: '+formatDate(c.futureShortfall.date)+' · '+RUB(c.futureShortfall.amount)+'.'):'')+
+ '<details class="explain-details"><summary>Как читать график</summary>'+small('График показывает общий остаток счетов в расчёте на конец дня. Лимит дополнительно защищает каждый счёт отдельно. '+(view.guardDelay===7?'Задержка учтена в лимите.':'Задержка +7 дней — отдельный стресс-сценарий; не фактический долг.'))+'</details>');
 
  if(view.historyModel.ready){const h=view.historyModel;out+=card('Как оценены привычные траты',small('Проверено '+h.days+' завершённых дней, с обычными расходами в '+h.active+' из них. Каждая модель предсказывала 4 прошлые недели только по более ранним данным. Средняя абсолютная ошибка на неделях выбора модели:')+grouped(h.models.map(m=>row(e(m.name),h.selected===m.id?'Выбранная модель':'Сравнение',RUB(m.error))).join(''))+small(h.evaluation?'Независимая проверка самого выбора на 4 неделях: ошибка '+RUB(h.evaluation.weeklyMAE)+' в неделю; среднее недооценивание '+RUB(h.evaluation.weeklyUnderestimate)+'.':'Пока недостаточно записей для независимой проверки выбора (нужно 84 завершённых дня).')+small('Дни без записей считаются нулём по журналу, не доказательством отсутствия расходов. Оценка не меняет безопасный дневной лимит.'));}
  out+=card('Сравнение месяцев','<div class="metric-grid">'+metric('Расходы · '+monthName(now),RUB(spent))+metric('Расходы · '+monthName(prev),RUB(last))+metric('Доходы · '+monthName(now),RUB(sum(current,t=>t.kind==='income')))+metric('Доходы · '+monthName(prev),RUB(sum(previous,t=>t.kind==='income')))+metric('Платежи по плану и досрочные',RUB(sum(current,t=>t.kind==='expense'&&(!!t.occurrence||t.purpose==='loanExtra'))))+metric('Обычные · этот месяц',RUB(sum(current,t=>t.kind==='expense'&&!t.occurrence&&t.purpose!=='loanExtra')))+metric('Среднее за день · 30 дней',RUB(Math.floor(sum(last30,t=>t.kind==='expense'&&!t.occurrence)/30)))+metric('Регулярные доходы · этот месяц',RUB(sum(current,regularIncome)))+metric('Разовые доходы · этот месяц',RUB(sum(current,t=>t.kind==='income'&&!regularIncome(t))))+'</div>');
@@ -352,7 +356,7 @@ function settings(){
  out+=card('Оформление','<div class="chips">'+[['system','Как на телефоне'],['light','Светлое'],['dark','Тёмное']].map(([k,v])=>chip('theme',v,k,current===k)).join('')+'</div>');
  out+=card('Защита',grouped(row('Блокировка по PIN',lock?'Включена':'Выключена','',btn('pin','Настроить','smallbtn outline')))+small('PIN ограничивает открытие приложения. Для пароля на файл выбери защищённую резервную копию.'));
  out+=card('Резервная копия и импорт','<div class="g2">'+btn('export-json','Сохранить JSON','','','')+btn('import-json','Восстановить JSON','outline')+btn('export-fbk','Защищённая копия','outline')+btn('import-fbk','Открыть защищённую','outline')+btn('export-csv','Экспорт CSV')+btn('import-csv','Импорт CSV','outline')+'</div><p class="empty">JSON и защищённая копия сохраняют все данные. Защищённый файл открывается только с его паролем; восстановить забытый пароль нельзя. CSV переносит операции.</p>');
- out+=rulesCard()+goalsCard()+loansCard()+card('О приложении',empty('Версия 1.2.17. Офлайн, без аккаунта и рекламы. Расчёт основан на внесённых данных, а не на остатках из банка.')+btn('wizard','Мастер настройки','outline full')+(state.accounts.some(a=>a.id.startsWith('demo-'))?btn('clear-demo','Удалить демоданные','danger full'):''));
+ out+=rulesCard()+goalsCard()+loansCard()+card('О приложении',empty('Версия 1.2.18. Офлайн, без аккаунта и рекламы. Расчёт основан на внесённых данных, а не на остатках из банка.')+btn('wizard','Мастер настройки','outline full')+(state.accounts.some(a=>a.id.startsWith('demo-'))?btn('clear-demo','Удалить демоданные','danger full'):''));
  return out;
 }
 function accountForm(a){
@@ -630,6 +634,12 @@ function schedule(){
 function render(){
  shownDate=today();
  document.documentElement.dataset.theme=state.settings.theme||'system';
+ const requestedTheme=document.documentElement.dataset.theme;
+ if(requestedTheme!==lastNativeTheme){
+  lastNativeTheme=requestedTheme;
+  // Never invoke a native window update synchronously inside a WebView render.
+  setTimeout(()=>{if(lastNativeTheme===requestedTheme&&proto&&typeof proto.setTheme==='function')proto.setTheme(requestedTheme);},0);
+ }
  const isWizard=!state.settings.done||page==='wizard';
  $('#top').innerHTML='<div><h1>'+e(isWizard?'Настройка бюджета':tabs[page]?.[0]||'Обзор')+'</h1><p class="sub">'+(isWizard?'Семейный бюджет · только на телефоне':page==='overview'?'Семейный бюджет · '+formatDate(today()):'Семейный бюджет')+'</p></div>'+(isWizard?'':iconBtn('new-expense','Быстрый расход','plus'));
  $('#nav').hidden=isWizard;

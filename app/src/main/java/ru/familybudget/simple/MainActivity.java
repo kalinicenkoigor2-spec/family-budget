@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
  static final String ENTRY="file:///android_asset/index.html";
  static final int IMP=41, EXP=42, IMPORT_MAX=BackupCrypto.MAX_FILE_BYTES;
  final ExecutorService io=Executors.newSingleThreadExecutor();
- WebView web; LedgerDb db; SharedPreferences pin; String importKind, exportBody; boolean lockOnResume, picker; volatile boolean locked;
+ WebView web; FrameLayout rootView; String budgetTheme="system"; LedgerDb db; SharedPreferences pin; String importKind, exportBody; boolean lockOnResume, picker; volatile boolean locked;
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
   db=new LedgerDb(this);pin=getSharedPreferences("app-lock",MODE_PRIVATE);
@@ -35,10 +35,14 @@ public final class MainActivity extends Activity {
   bars();
   if(hasPin())showLocked();else build();
  }
+ boolean systemDark(){return (getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
+ boolean chromeDark(){return web!=null&&!locked&&!"system".equals(budgetTheme)?"dark".equals(budgetTheme):systemDark();}
  void bars(){
-  boolean dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-  getWindow().setStatusBarColor(dark?0xff14191e:0xfff5f6f7);getWindow().setNavigationBarColor(dark?0xff14191e:0xfff5f6f7);
-  getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
+  boolean dark=chromeDark();int color=dark?0xff1c1e20:0xfff3f3f0;
+  if(rootView!=null)rootView.setBackgroundColor(color);
+  getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
+  getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+
  }
  @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);bars();}
  void build(){
@@ -72,15 +76,15 @@ public final class MainActivity extends Activity {
  void showRendererRecovery(){
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setGravity(Gravity.CENTER_VERTICAL);layout.setPadding(dp(32),dp(28),dp(32),dp(28));
   boolean dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-  TextView title=new TextView(this);title.setText("Экран бюджета остановился");title.setTextSize(25);title.setTextColor(dark?0xfff1f3f5:0xff20262c);layout.addView(title);
-  TextView note=new TextView(this);note.setText("Системный компонент Android WebView завершил работу. Уже сохранённые операции остаются в локальной базе. Несохранённые поля могут быть потеряны. Открой бюджет заново. Если ошибка повторится, обнови Android System WebView.");note.setTextSize(16);note.setTextColor(dark?0xffbec7d0:0xff5c6570);note.setPadding(0,dp(12),0,dp(20));layout.addView(note);
+  TextView title=new TextView(this);title.setText("Экран бюджета остановился");title.setTextSize(25);title.setTextColor(dark?0xffe1e3e4:0xff292e31);layout.addView(title);
+  TextView note=new TextView(this);note.setText("Системный компонент Android WebView завершил работу. Уже сохранённые операции остаются в локальной базе. Несохранённые поля могут быть потеряны. Открой бюджет заново. Если ошибка повторится, обнови Android System WebView.");note.setTextSize(16);note.setTextColor(dark?0xffb4b8ba:0xff62696b);note.setPadding(0,dp(12),0,dp(20));layout.addView(note);
   Button retry=new Button(this);retry.setText("Открыть бюджет заново");retry.setOnClickListener(v->{if(hasPin())showLocked();else build();});layout.addView(retry);
   installView(layout);
  }
  void installView(View content){
   FrameLayout root=new FrameLayout(this);
   boolean dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-  root.setBackgroundColor(dark?0xff14191e:0xfff5f6f7);
+  root.setBackgroundColor(dark?0xff1c1e20:0xfff3f3f0);
   root.addView(content,new FrameLayout.LayoutParams(-1,-1));
   if(Build.VERSION.SDK_INT>=35){
    root.setOnApplyWindowInsetsListener((v,insets)->{
@@ -90,7 +94,7 @@ public final class MainActivity extends Activity {
     return WindowInsets.CONSUMED;
    });
   }
-  setContentView(root);root.requestApplyInsets();
+  setContentView(root);rootView=root;bars();root.requestApplyInsets();
  }
  void secureChange(){if(hasPin())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);}
  boolean hasPin(){return pin.contains("hash");}
@@ -137,6 +141,7 @@ public final class MainActivity extends Activity {
  final class Bridge {
   @JavascriptInterface public String load(){if(locked)return "";try{return db.read();}catch(Exception e){return "!Ошибка чтения локальной базы";}}
   @JavascriptInterface public String save(String s){if(locked)return "Бюджет заблокирован";try{db.write(s);return "";}catch(Exception e){return "Не удалось записать бюджет";}}
+  @JavascriptInterface public void setTheme(String theme){if(!"light".equals(theme)&&!"dark".equals(theme)&&!"system".equals(theme))return;runOnUiThread(()->{if(!locked&&web!=null&&!theme.equals(budgetTheme)){budgetTheme=theme;bars();}});}
   @JavascriptInterface public boolean pinStatus(){return hasPin();}
   @JavascriptInterface public void configurePin(){runOnUiThread(()->pinDialog());}
   @JavascriptInterface public void requestNotifications(){runOnUiThread(()->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},55);else toast("Уведомления разрешены");});}

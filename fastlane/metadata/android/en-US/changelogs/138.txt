@@ -1,0 +1,1 @@
+Calmer light and dark themes, softer accents, fewer borders and bold labels, compact chart legend and expandable explanations. System bars follow the selected theme. Financial logic and stored data are unchanged.

@@ -10,7 +10,7 @@ Offline Android budgeting for household income, expenses, scheduled bills, savin
 
 Source code: MIT (see LICENSE.txt). Android 8+ (API 26), target API 35. No external runtime libraries.
 
-Current release: **1.2.17**, version code **137**. Graphite light and dark palettes with teal accent, more neutral backgrounds, and unchanged financial logic. Native system light/dark styling is consistent with the new palette.
+Current release: **1.2.18**, version code **138**. Calm light and dark themes, simplified visual hierarchy, shorter explanations with expandable chart help, consistent native system-bar appearance. Financial calculations and database unchanged.
 
 Built with Android SDK Platform 35 revision 2, Build Tools 35.0.1, Eclipse ECJ 3.40.0, OpenJDK 21, Python 3 and Info-ZIP zip. Download the Android SDK and ECJ from their official repositories. Set `ANDROID_HOME` and `ECJ_JAR` to the SDK and compiler; then run `./build-unsigned.sh`. The output is `dist/FamilyBudget-unsigned.apk`; the script never loads a signing key. ZIP timestamps and stored-entry alignment are deterministic.
 
@@ -18,7 +18,7 @@ ECJ 3.40.0 Maven coordinates: `org.eclipse.jdt:ecj:3.40.0`.
 ECJ JAR SHA-256: `05cc22a24e7982970f63a405fc6c820bc80b806f27f3c5a6236fc475f8f7152b`.
 Android platform android.jar SHA-256: `4566663c3876e022b4fa4ced8c8697c4ab1688267f090114fd92d027b32e619b`.
 
-Original developer APK: SHA-256 `64c17e378baf97ba7a3b88c5cc1e29b77ed67e4760e26c95a49af22c1a863fea`. Signing certificate SHA-256 `eab1997b9895550952fb2fddbd4f33bebc93815ca219b08155bac321c7d835bb`.
+Original developer APK: SHA-256 `794b47cbc2e0e40ec5f7c9de8a094eca14c05ed55bb7a82fd747954479dcf47b`. Signing certificate SHA-256 `eab1997b9895550952fb2fddbd4f33bebc93815ca219b08155bac321c7d835bb`.
 
 Use `apksigcopier compare --unsigned <signed-apk> dist/FamilyBudget-unsigned.apk` with `apksigner` on PATH. Local verification reproduced the original signed file byte-for-byte; independent F-Droid main-catalog verification is still required. `node --test tests/*.test.cjs` runs synthetic smoke checks. `CHROMIUM=/path/to/chrome python3 tests/graphite-theme-ui.py` checks the themes and demo ledger with Playwright. No personal data or production backups included.
 

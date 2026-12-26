@@ -30,5 +30,5 @@ with sync_playwright() as pw:
    p.locator('[data-act=tab][data-id=overview]').click();
    # Screenshots are optional and excluded from the test checkout.
    print(f'PASS {w}px {theme}: 5 tabs, action dialog, palette contrast, reload, exact demo ledger')
-  p.locator('[data-act=tab][data-id=settings]').click();p.locator('[data-act=theme][data-id=system]').click();assert p.locator('html').get_attribute('data-theme')=='system';p.emulate_media(color_scheme='dark');assert p.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")=='#14191e';assert snap()==expected and not errors,errors;p.close()
+  p.locator('[data-act=tab][data-id=settings]').click();p.locator('[data-act=theme][data-id=system]').click();assert p.locator('html').get_attribute('data-theme')=='system';p.emulate_media(color_scheme='dark');assert p.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")=='#1c1e20';assert snap()==expected and not errors,errors;p.close()
  browser.close()
