@@ -599,10 +599,15 @@ function dataHealth(state,date=today()){
  });
  return {accounts,stale:accounts.filter(a=>a.stale).length};
 }
+// A versioned CSV dialect adds stable local account IDs and reversible
+// spreadsheet-safe text escaping. Legacy/third-party CSV remains supported.
+const sheetPrefix=s=>/^[\s\u0000-\u001f\u007f\ufeff]*[=+\-@＝＋－＠]|^[\t\r\n']/.test(s);
+const csvProtect=x=>{const s=String(x??'');return sheetPrefix(s)?"'"+s:s};
+const csvUnprotect=s=>s.startsWith("'")&&sheetPrefix(s.slice(1))?s.slice(1):s;
 function csv(state){
- const fields=['Дата операции','Тип','Сумма','Счёт','На счёт','Категория','Описание','Название','ID','Учтено в начальном остатке','ID источника'];
- const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"', ac=new Map(state.accounts.map(a=>[a.id,a.name]));
- return '\uFEFF'+[fields,...state.tx.map(t=>[t.date,t.kind,decimal(t.amount),ac.get(t.account),ac.get(t.to)||'',t.category,t.note,t.name,t.id,t.historical?'1':'0',t.sourceId||''])].map(row=>row.map(q).join(';')).join('\r\n')
+ const fields=['Дата операции','Тип','Сумма','Счёт','На счёт','Категория','Описание','Название','ID','Учтено в начальном остатке','ID источника','familybudget_account_id','familybudget_to_account_id','familybudget_csv_version'];
+ const q=x=>'"'+csvProtect(x).replace(/"/g,'""')+'"', ac=new Map(state.accounts.map(a=>[a.id,a.name]));
+ return '\uFEFF'+[fields,...state.tx.map(t=>[t.date,t.kind,decimal(t.amount),ac.get(t.account),ac.get(t.to)||'',t.category,t.note,t.name,t.id,t.historical?'1':'0',t.sourceId||'',t.account,t.to||'','2'])].map(row=>row.map(q).join(';')).join('\r\n')
 }
 function rows(s){
  s=s.replace(/^\uFEFF/,'');let c=0,semi=0,tab=0,quote=false;
@@ -616,24 +621,44 @@ function importCsv(src,body,accountId,allHistorical=false,reconcileAcknowledged=
  if(typeof body!=='string'||body.length>12000000)fail('CSV слишком большой');
  const st=validate(src), a=st.accounts.find(a=>a.id===accountId);if(!a)fail('Сначала создайте счёт');
  const data=rows(body), h=(data.shift()||[]).map(x=>x.trim().toLowerCase().replace(/[- ]/g,'_')), index=(...names)=>names.map(n=>h.indexOf(n)).find(n=>n>=0)??-1;
- const columns={date:index('дата_операции','дата','date','booking_date'),kind:index('тип','type','kind'),amount:index('сумма','amount','value'),account:index('счёт','счет','account'),to:index('на_счёт','на_счет','to_account','target_account'),category:index('категория','category','main_category'),sub:index('subcategory'),note:index('описание','description','note','memo'),name:index('название','name','title'),id:index('id','transaction_id','operation_id'),sourceId:index('id_источника','source_id'),old:index('учтено_в_начальном_остатке','historical'),currency:index('валюта','currency')};
+ const columns={date:index('дата_операции','дата','date','booking_date'),kind:index('тип','type','kind'),amount:index('сумма','amount','value'),account:index('счёт','счет','account'),to:index('на_счёт','на_счет','to_account','target_account'),category:index('категория','category','main_category'),sub:index('subcategory'),note:index('описание','description','note','memo'),name:index('название','name','title'),id:index('id','transaction_id','operation_id'),sourceId:index('id_источника','source_id'),old:index('учтено_в_начальном_остатке','historical'),currency:index('валюта','currency'),fbAccount:index('familybudget_account_id'),fbTo:index('familybudget_to_account_id'),fbVersion:index('familybudget_csv_version')};
  if(columns.date<0||columns.amount<0)fail('Не найдены столбцы «Дата» и «Сумма»');
- const have=new Set(st.tx.map(t=>t.id)), external=new Map(st.tx.filter(t=>t.sourceId).map(t=>[t.account+'\u0000'+t.sourceId,t])), slots=new Map(),legacySlots=new Map(),imported=new Map(), signature=t=>[t.date,t.kind,t.amount,t.account,t.to||'',t.category||'',t.note||''].join('\u0001');
+ const existing=new Map(st.tx.map(t=>[t.id,t])),have=new Set(existing.keys()), external=new Map(st.tx.filter(t=>t.sourceId).map(t=>[t.account+'\u0000'+t.sourceId,t])), slots=new Map(),legacySlots=new Map(),imported=new Map(), signature=t=>JSON.stringify([t.date,t.kind,t.amount,t.account,t.to||'',t.category||'',t.note||'']);
+ const byId=new Map(st.accounts.map(x=>[x.id,x])),byName=new Map();
+ for(const x of st.accounts){const group=byName.get(x.name)||[];group.push(x);byName.set(x.name,group)}
+ // A matching stable ID wins even after renaming an account. Legacy names
+ // are usable only when unambiguous. Unknown source names use the chosen
+ // default account as before; unknown transfer destinations are skipped.
+ const ambiguousAccount=Symbol('ambiguous account');
+ function resolveAccount(id,name,fallback=null){
+  if(id&&byId.has(id))return byId.get(id);
+  const group=byName.get(name)||[];
+  if(group.length>1)throw ambiguousAccount;
+  return group[0]||fallback;
+ }
  for(const t of st.tx){let k=signature(t);slots.set(k,(slots.get(k)||0)+1);if(!t.sourceId)legacySlots.set(k,(legacySlots.get(k)||0)+1)}
- let count=0,skipped=0,conflicts=0,overlap=0,preview=[],addedExternal=new Map(),quarantine=new Set();
+ let count=0,skipped=0,conflicts=0,ambiguous=0,overlap=0,preview=[],addedExternal=new Map(),quarantine=new Set();
  for(const row of data){
-  let g=k=>(row[columns[k]]??'').trim();
+  const ownV2=columns.fbAccount>=0&&columns.fbTo>=0&&columns.fbVersion>=0&&row[columns.fbVersion]==='2';
+  const string=k=>ownV2?csvUnprotect(row[columns[k]]??''):(row[columns[k]]??'').trim();
+  const g=k=>string(k).trim();
   try{
    let d=g('date');const match=d.match(/^(\d{1,2})[./](\d{1,2})[./](20\d{2})$/);if(match)d=match[3]+'-'+match[2].padStart(2,'0')+'-'+match[1].padStart(2,'0');else if(/^20\d\d-\d\d-\d\d[T ]/.test(d))d=d.slice(0,10);
    if(!validDate(d)||d>today())throw 0;
    const curr=g('currency').toUpperCase();if(curr&&!['RUB','RUR','₽','РУБ'].includes(curr))throw 0;
    const n=parse(g('amount'));if(!n)throw 0;
    const k=g('kind').toLowerCase();let type=k?['income','in','доход','поступление'].includes(k)?'income':['expense','out','расход','трата'].includes(k)?'expense':['transfer','перевод'].includes(k)?'transfer':null:n<0?'expense':'income';if(!type)throw 0;
-   const foreign=g('account');const from=st.accounts.find(x=>x.name===foreign)||a, to=st.accounts.find(x=>x.name===g('to'));if(type==='transfer'&&(!to||to.id===from.id))throw 0;
-   let t={id:uid(),date:d,kind:type,amount:Math.abs(n),account:from.id,category:(g('sub')||g('category')).slice(0,100),note:g('note').slice(0,500),name:g('name').slice(0,160),historical:allHistorical===true||g('old')==='1'||d<from.asOf&&(type!=='transfer'||d<to.asOf)};if(to&&type==='transfer')t.to=to.id;
+   const from=resolveAccount(ownV2?g('fbAccount'):'',g('account'),a), to=type==='transfer'?resolveAccount(ownV2?g('fbTo'):'',g('to')):null;if(type==='transfer'&&(!to||to.id===from.id))throw 0;
+   let t={id:uid(),date:d,kind:type,amount:Math.abs(n),account:from.id,category:(string('sub')||string('category')).slice(0,100),note:string('note').slice(0,500),name:string('name').slice(0,160),historical:allHistorical===true||g('old')==='1'||d<from.asOf&&(type!=='transfer'||d<to.asOf)};if(to&&type==='transfer')t.to=to.id;
    const sig=signature(t),externalId=g('sourceId')||g('id'),externalKey=externalId?from.id+'\u0000'+externalId:'';
    if(externalId.length>200)throw 0;
-   if(g('id')&&have.has(g('id'))){skipped++;continue;}
+   if(g('id')&&existing.has(g('id'))){
+    // Same internal ID but conflicting amount/date/account/etc. is not an
+    // ordinary duplicate. Preserve the existing transaction and warn.
+    const prior=existing.get(g('id'));
+    if(signature(prior)!==sig||(ownV2&&(prior.name||'')!==(t.name||'')))conflicts++;
+    skipped++;continue;
+   }
    if(externalKey&&quarantine.has(externalKey)){skipped++;continue}
    if(externalKey&&external.has(externalKey)){
     if(signature(external.get(externalKey))!==sig){
@@ -649,12 +674,12 @@ function importCsv(src,body,accountId,allHistorical=false,reconcileAcknowledged=
    }else{const seen=(imported.get(sig)||0)+1;imported.set(sig,seen);if(seen<=(slots.get(sig)||0)){skipped++;continue}}
    if(!t.historical&&reconciliationOverlap(st,t).length)overlap++;
    st.tx.push(t);if(externalKey)addedExternal.set(externalKey,t);count++;
-  }catch(e){skipped++}
+  }catch(e){if(e===ambiguousAccount)ambiguous++;skipped++}
  }
  preview=st.tx.filter(t=>!have.has(t.id)).slice(0,5);
  if(overlap&&!reconcileAcknowledged)fail('В выписке '+overlap+' операций за даты, пересекающиеся со сверкой. Выбери «уже включены в остатки» или явно подтверди, что это новые списания/поступления.');
  if(reconcileAcknowledged)for(const t of st.tx)if(!have.has(t.id)&&!t.historical)acknowledgeCheckChange(st,t);
- return {state:validate(st),count,skipped,conflicts,overlap,preview}
+ return {state:validate(st),count,skipped,conflicts,ambiguous,overlap,preview}
 }
 function loanAmortization(l,extra=0,date=today()){
  const rate=parse(l.rate), denominator=120000n, first=l.date<date?date:l.date;
