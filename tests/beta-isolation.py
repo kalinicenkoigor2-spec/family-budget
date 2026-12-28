@@ -1,5 +1,5 @@
 """Install alongside actual stable release; use only demo data."""
-import json,re,subprocess,time,xml.etree.ElementTree as ET
+import json,re,subprocess,time,sys,xml.etree.ElementTree as ET
 from pathlib import Path
 out=Path('payroll-qa')
 def adb(*args):return subprocess.check_output(['adb',*args],timeout=45)
@@ -31,7 +31,19 @@ wait('Открыть демо')
 wait('Бюджет · ТЕСТ')
 (out/'beta-fresh.png').write_bytes(adb('exec-out','screencap','-p'))
 subprocess.check_call(['python','tests/payroll-android.py','before'])
+adb('install','-r','--no-streaming',sys.argv[1])
+start('ru.familybudget.categories.beta')
 subprocess.check_call(['python','tests/payroll-android.py','after'])
+# Confirm the new wizard opens from the real Android UI.
+r=wait('Начать настройку')
+buttons=[n for n in r.iter('node') if 'Начать настройку' in (n.get('text',''),n.get('content-desc',''))]
+assert buttons
+a,b,c,d=map(int,re.findall(r'\d+',buttons[0].get('bounds','')))
+assert a<c and b<d
+adb('shell','input','tap',str((a+c)//2),str((b+d)//2))
+wait('Оклад и надбавки')
+wait('Шаг 1 из 4')
+(out/'beta-wizard-step1.png').write_bytes(adb('exec-out','screencap','-p'))
 # Erase synthetic beta data only; stable retains previously saved demo.
 adb('shell','am','force-stop','ru.familybudget.categories.beta')
 assert 'Success' in adb('shell','pm','clear','ru.familybudget.categories.beta').decode()
@@ -43,4 +55,4 @@ stable=wait('Обзор')
 expected=json.loads((out/'stable-demo-amounts.json').read_text())
 assert amounts(stable)==expected,(amounts(stable),expected)
 (out/'stable-after-beta.png').write_bytes(adb('exec-out','screencap','-p'))
-print('Separate UIDs; beta first launch independent; payroll opens; clearing beta left actual stable demo untouched.')
+print('Separate UIDs; beta upgrade preserves demo; wizard opens; clearing beta left actual stable demo untouched.')

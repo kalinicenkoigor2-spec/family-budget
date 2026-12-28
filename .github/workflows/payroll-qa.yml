@@ -12,6 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { api: 30, device: pixel_3a }
           - { api: 35, device: pixel_6 }
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +26,7 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium
           python tests/payroll-ui.py
+          python tests/payroll-wizard-ui.py
           CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python tests/calm-ui.py
       - name: Build candidate and base APK
         run: |
@@ -41,7 +43,7 @@ jobs:
           export ECJ_JAR="$RUNNER_TEMP/ecj.jar"
           bash build-unsigned.sh
           mkdir -p "$RUNNER_TEMP/old"
-          git archive db47a451ff5efeccb0117c18c5178f15f3d7dace | tar -xf - -C "$RUNNER_TEMP/old"
+          git archive 03c40500d44ed0725d10ca0fb4770996d729503f | tar -xf - -C "$RUNNER_TEMP/old"
           bash "$RUNNER_TEMP/old/build-unsigned.sh"
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storepass testonly -keypass testonly -alias test -dname CN=Test -keyalg RSA -validity 3
           for variant in old new; do
@@ -85,10 +87,10 @@ jobs:
           python tests/payroll-android.py before
           cp payroll-qa/android-baseline-amounts.json payroll-qa/stable-demo-amounts.json
           adb shell am force-stop ru.familybudget.categories
-          adb install --no-streaming "$RUNNER_TEMP/new.apk"
+          adb install --no-streaming "$RUNNER_TEMP/old.apk"
           adb shell am start -W -n ru.familybudget.categories.beta/ru.familybudget.simple.MainActivity
           sleep 5
-          python tests/beta-isolation.py
+          python tests/beta-isolation.py "$RUNNER_TEMP/new.apk"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -15,6 +15,7 @@ with sync_playwright() as pw:
   p.locator('#confirm-yes').click()
   p.locator('#nav [data-act=tab][data-id=settings]').click()
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal details.pw-details summary').first.click()
   p.locator('#modal [data-act=payroll-enable]').click()
   f=p.locator('#modal form')
   f.locator('[name=salary]').fill('100000')
@@ -25,6 +26,7 @@ with sync_playwright() as pw:
   f.locator('button[type=submit]').click()
   assert not p.locator('#modal').is_visible(), p.locator('#modal .error').all_inner_texts()
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal details.pw-details summary').first.click()
   p.locator('#modal [data-act=payroll-allowances]').click()
   f=p.locator('#modal form')
   f.locator('[name=newName]').fill('A')
@@ -34,6 +36,7 @@ with sync_playwright() as pw:
   f.locator('button[type=submit]').click()
   assert not p.locator('#modal').is_visible()
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal details.pw-details summary').first.click()
   p.locator('#modal [data-act=payroll-allowances]').click()
   f=p.locator('#modal form')
   f.locator('[name=newName]').fill('B')
@@ -47,6 +50,7 @@ with sync_playwright() as pw:
   assert len(ids)>20 and len(set(ids))==len(ids)
   assert all(r['enabled'] for r in state['rules'] if r['id'] in state['settings']['payroll']['replacedRules'])
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal details.pw-details summary').first.click()
   p.locator('#modal [data-act=payroll-dates]').click()
   f=p.locator('#modal form')
   month=p.evaluate("Payroll.shift(Budget.today().slice(0,7),1)")
@@ -59,6 +63,7 @@ with sync_playwright() as pw:
   assert state['settings']['payroll']['payDates']['s:'+month]==month+'-07'
   assert sum(r.get('payrollMonth')==month and r['id'].startswith('payroll-s-') and r['start']==month+'-07' for r in state['rules'])==1
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal details.pw-details summary').first.click()
   p.locator('#modal [data-act=payroll-extras]').click()
   p.locator('#modal [data-act=payroll-extra]').click()
   f=p.locator('#modal form')
@@ -71,6 +76,7 @@ with sync_playwright() as pw:
   assert state['settings']['payroll']['monthlyExtras'][0]['amount']==250000
   assert state['settings']['payroll']['monthlyExtras'][0]['premium']
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal details.pw-details summary').first.click()
   p.locator('#modal [data-act=payroll-hours]').click()
   f=p.locator('#modal form')
   current=p.evaluate("Budget.today().slice(0,7)")
@@ -89,6 +95,7 @@ with sync_playwright() as pw:
   assert 'Начислено без премии' in p.locator('#modal').inner_text()
   p.locator('#modal [data-act=close]').click()
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal details.pw-details summary').first.click()
   p.locator('#modal [data-act=payroll-tax-reserve]').click()
   f=p.locator('#modal form')
   year=p.evaluate('Budget.today().slice(0,4)')
@@ -99,6 +106,7 @@ with sync_playwright() as pw:
   state=p.evaluate("JSON.parse(localStorage['budget.local.v1'])")
   assert state['settings']['payroll']['taxReserve'][year]==300000000
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal details.pw-details summary').first.click()
   p.locator('#modal [data-act=payroll-vacation-history]').click()
   p.locator('#modal [data-act=payroll-vacation-month]').click()
   f=p.locator('#modal form')
@@ -109,6 +117,7 @@ with sync_playwright() as pw:
   state=p.evaluate("JSON.parse(localStorage['budget.local.v1'])")
   assert len(state['settings']['payroll']['vacationHistory'])==1
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal details.pw-details summary').first.click()
   p.locator('#modal [data-act=payroll-leave-settings]').click()
   f=p.locator('#modal form')
   f.locator('[name=extraDays]').fill('3')
