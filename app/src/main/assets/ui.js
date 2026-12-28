@@ -64,12 +64,12 @@ function edit(fn,message='Сохранено',undo=false){
 function toast(msg,undo){
   clearTimeout(timer);
   const el=$('#toast');
-  el.replaceChildren(document.createTextNode(msg));el.hidden=false;
+  el.textContent=msg;el.hidden=false;
   if(undo){const b=document.createElement('button');b.type='button';b.textContent='Отменить';b.addEventListener('click',()=>{try{undo()}catch(err){toast(err.message)}});el.append(b)}
   timer=setTimeout(()=>{el.hidden=true;},undo?8000:4200);
 }
 function close(){
-  $('#modal').hidden=true;$('#modal').replaceChildren();document.body.style.overflow='';
+  $('#modal').hidden=true;$('#modal').textContent='';document.body.style.overflow='';
   if(lastFocused?.isConnected)lastFocused.focus({preventScroll:true});
 }
 function sheet(title,body,setup){
@@ -271,7 +271,7 @@ function chart(points,buffer){
  const ns=points.map(p=>p.balance), ds=points.map(p=>p.delayed),min=Math.min(0,...ns,...ds),max=Math.max(min+1,buffer,...ns,...ds),w=340,h=121;
  const xx=i=>13+i*(w-26)/Math.max(1,points.length-1), yy=n=>h-13-(n-min)/(max-min)*(h-26);
  const path=xs=>xs.map((n,i)=>(i?'L':'M')+xx(i).toFixed(2)+' '+yy(n).toFixed(2)).join(' ');
- return '<svg class="chart" viewBox="0 0 '+w+' '+h+'" id="balance-chart" role="img" aria-label="Прогноз остатка: план и задержка доходов"><path class="axis" d="M13 '+yy(0)+'H327"/>'+(buffer?'<path class="buffer-axis" d="M13 '+yy(buffer)+'H327"/>':'')+'<path class="delay-forecast" d="'+path(ds)+'"/><path class="forecast" d="'+path(ns)+'"/><circle class="point" id="graph-point" cx="'+xx(ns.length-1)+'" cy="'+yy(ns.at(-1))+'" r="4"/></svg><input id="chart-slider" type="range" min="0" max="'+(points.length-1)+'" value="'+(points.length-1)+'" aria-label="День прогноза" style="width:100%;accent-color:var(--accent)"><div class="chart-summary"><span id="chart-date">'+formatDate(points.at(-1).date)+'</span><b id="chart-value">'+RUB(ns.at(-1))+'</b></div><div class="chart-summary"><span>При задержке доходов</span><b id="chart-delayed">'+RUB(ds.at(-1))+'</b></div>';
+ return '<svg class="chart" viewBox="0 0 '+w+' '+h+'" id="balance-chart" role="img" aria-label="Прогноз остатка: план и задержка доходов"><path class="axis" d="M13 '+yy(0)+'H327"/>'+(buffer?'<path class="buffer-axis" d="M13 '+yy(buffer)+'H327"/>':'')+'<path class="delay-forecast" d="'+path(ds)+'"/><path class="forecast" d="'+path(ns)+'"/><circle class="point" id="graph-point" cx="'+xx(ns.length-1)+'" cy="'+yy(ns[ns.length-1])+'" r="4"/></svg><input id="chart-slider" type="range" min="0" max="'+(points.length-1)+'" value="'+(points.length-1)+'" aria-label="День прогноза" style="width:100%;accent-color:var(--accent)"><div class="chart-summary"><span id="chart-date">'+formatDate(points[points.length-1].date)+'</span><b id="chart-value">'+RUB(ns[ns.length-1])+'</b></div><div class="chart-summary"><span>При задержке доходов</span><b id="chart-delayed">'+RUB(ds[ds.length-1])+'</b></div>';
 }
 let graphPoints=[],chartBuffer=0;
 function analytics(){
@@ -356,7 +356,7 @@ function settings(){
  out+=card('Оформление','<div class="chips">'+[['system','Как на телефоне'],['light','Светлое'],['dark','Тёмное']].map(([k,v])=>chip('theme',v,k,current===k)).join('')+'</div>');
  out+=card('Защита',grouped(row('Блокировка по PIN',lock?'Включена':'Выключена','',btn('pin','Настроить','smallbtn outline')))+small('PIN ограничивает открытие приложения. Для пароля на файл выбери защищённую резервную копию.'));
  out+=card('Резервная копия и импорт','<div class="g2">'+btn('export-json','Сохранить JSON','','','')+btn('import-json','Восстановить JSON','outline')+btn('export-fbk','Защищённая копия','outline')+btn('import-fbk','Открыть защищённую','outline')+btn('export-csv','Экспорт CSV')+btn('import-csv','Импорт CSV','outline')+'</div><p class="empty">JSON и защищённая копия сохраняют все данные. Защищённый файл открывается только с его паролем; восстановить забытый пароль нельзя. CSV переносит операции.</p>');
- out+=rulesCard()+goalsCard()+loansCard()+card('О приложении',empty('Версия 1.2.20. Офлайн, без аккаунта и рекламы. Расчёт основан на внесённых данных, а не на остатках из банка.')+btn('wizard','Мастер настройки','outline full')+(state.accounts.some(a=>a.id.startsWith('demo-'))?btn('clear-demo','Удалить демоданные','danger full'):''));
+ out+=rulesCard()+goalsCard()+loansCard()+card('О приложении',empty('Версия 1.2.21. Офлайн, без аккаунта и рекламы. Расчёт основан на внесённых данных, а не на остатках из банка.')+btn('wizard','Мастер настройки','outline full')+(state.accounts.some(a=>a.id.startsWith('demo-'))?btn('clear-demo','Удалить демоданные','danger full'):''));
  return out;
 }
 function accountForm(a){

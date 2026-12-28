@@ -1,0 +1,116 @@
+name: Stable compatibility QA
+on:
+  push:
+    branches: ['qa/compat-*']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 26, device: pixel_2 }
+          - { api: 30, device: pixel_3a }
+          - { api: 34, device: pixel_6 }
+          - { api: 35, device: pixel_6 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - if: matrix.api == 35
+        run: node --test tests/*.test.cjs
+      - if: matrix.api == 35
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python tests/calm-ui.py
+      - name: Build candidate and base APK
+        run: |
+          set -eux
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.1/aapt2"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit | xargs dirname >> "$GITHUB_PATH"
+          curl -fsSL https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.40.0/ecj-3.40.0.jar -o "$RUNNER_TEMP/ecj.jar"
+          echo "05cc22a24e7982970f63a405fc6c820bc80b806f27f3c5a6236fc475f8f7152b  $RUNNER_TEMP/ecj.jar" | sha256sum -c
+          export ECJ_JAR="$RUNNER_TEMP/ecj.jar"
+          bash build-unsigned.sh
+          mkdir -p "$RUNNER_TEMP/old"
+          git archive 1405f367d949b8729cdb3bab510e617b85f6d036 | tar -xf - -C "$RUNNER_TEMP/old"
+          bash "$RUNNER_TEMP/old/build-unsigned.sh"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storepass testonly -keypass testonly -alias test -dname CN=Test -keyalg RSA -validity 3
+          for variant in old new; do
+            if [ "$variant" = old ]; then input="$RUNNER_TEMP/old/dist/FamilyBudget-unsigned.apk"; else input=dist/FamilyBudget-unsigned.apk; fi
+            "$ANDROID_HOME/build-tools/35.0.1/apksigner" sign --ks "$RUNNER_TEMP/test.p12" --ks-pass pass:testonly --out "$RUNNER_TEMP/$variant.apk" "$input"
+          done
+      - name: Android ${{ matrix.api }} emulator upgrade
+        run: |
+          set -euxo pipefail
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME" compat-qa
+          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' 'system-images;android-${{ matrix.api }};default;x86_64'
+          echo no | avdmanager create avd --force --name budget_qa --path "$ANDROID_AVD_HOME/budget_qa.avd" --package 'system-images;android-${{ matrix.api }};default;x86_64' --device ${{ matrix.device }}
+          export ANDROID_SERIAL=emulator-5556
+          "$ANDROID_HOME/emulator/emulator" -avd budget_qa -port 5556 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 2048 -cores 2 >compat-qa/emulator.log 2>&1 &
+          EMU=$!
+          trap 'tail -80 compat-qa/emulator.log; adb -s "$ANDROID_SERIAL" emu kill || true; if kill -0 "$EMU" 2>/dev/null; then kill "$EMU" || true; fi' EXIT
+          for i in $(seq 1 36); do
+            if ! kill -0 "$EMU" 2>/dev/null; then tail -80 compat-qa/emulator.log; exit 1; fi
+            boot=$(timeout 5 adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            ready=$(timeout 8 adb -s "$ANDROID_SERIAL" shell pm path android 2>/dev/null | tr -d '\r' || true)
+            if [[ "$boot" == 1 && "$ready" == package:* ]]; then break; fi
+            sleep 5
+          done
+          test "$boot" = 1 && [[ "$ready" == package:* ]]
+          adb shell getprop ro.build.version.release
+          adb shell dumpsys webviewupdate
+          sleep 10
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          if [[ '${{ matrix.api }}' == '26' || '${{ matrix.api }}' == '30' ]]; then
+            adb install --no-streaming "$RUNNER_TEMP/new.apk"
+            adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
+            sleep 7
+            if adb shell dumpsys webviewupdate | grep -Eq 'Current WebView package is null|Current WebView package.*,[[:space:]]*[0-7][0-9][.]'; then
+              adb shell uiautomator dump /sdcard/compat.xml
+              adb shell cat /sdcard/compat.xml | grep -F 'Обновите Android System WebView'
+              adb exec-out screencap -p >compat-qa/webview-update.png
+              echo 'Missing or old WebView: update notice shown; no budget calculations attempted'
+              exit 0
+            fi
+            python tests/compat-android.py before
+            adb shell am force-stop ru.familybudget.categories
+            adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
+            sleep 5
+            python tests/compat-android.py after
+            echo 'Candidate fresh install and restart preserve demo data (not an old-version upgrade)'
+            exit 0
+          fi
+          adb install --no-streaming "$RUNNER_TEMP/old.apk"
+          adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
+          sleep 5
+          python tests/compat-android.py before
+          adb install -r --no-streaming "$RUNNER_TEMP/new.apk"
+          adb shell am force-stop ru.familybudget.categories
+          adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
+          sleep 5
+          python tests/compat-android.py after
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compat-qa-api-${{ matrix.api }}
+          path: |
+            compat-qa/
+            dist/FamilyBudget-unsigned.apk
+          retention-days: 7
