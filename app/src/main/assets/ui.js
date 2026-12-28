@@ -348,7 +348,7 @@ function categoryForm(oldName=null){
   {description:oldName===null?'Появится в списке операций и регулярных планов.':'Название обновится только в операциях и правилах выбранного типа. Суммы и даты не изменятся.'});
 }
 const P=window.Payroll;
-const payrollDefault=()=>({enabled:false,account:state.accounts[0]?.id||'',start:today(),salary:0,week:[0,480,480,480,480,480,0],advanceDay:25,salaryDay:10,advanceOffset:0,salaryOffset:1,premiumOffset:2,premium:0,premiumFloor:0,replacedRules:[],premiumBase:[],tax:1300,dues:0,advanceCut:15,dailyVacation:0,vacationDays:28,extraDays:0,aidPercent:0,aidIncluded:false,includeBase:true,allowances:[],leaves:[],hours:{},norms:{},rates:{},monthlyTotals:{},monthlyExtras:[],actualAdvance:{},payDates:{},online:true});
+const payrollDefault=()=>({enabled:false,account:state.accounts[0]?.id||'',start:today(),salary:0,week:[0,480,480,480,480,480,0],advanceDay:25,salaryDay:10,advanceOffset:0,salaryOffset:1,premiumOffset:2,premium:0,premiumFloor:0,replacedRules:[],premiumBase:[],tax:1300,dues:0,advanceCut:15,dailyVacation:0,vacationDays:28,extraDays:0,aidPercent:0,aidIncluded:false,includeBase:true,allowances:[],leaves:[],hours:{},norms:{},rates:{},monthlyTotals:{},monthlyExtras:[],taxReserve:{},vacationAuto:false,vacationHistory:{},actualAdvance:{},payDates:{},online:true});
 const payrollConfig=()=>state.settings.payroll||payrollDefault();
 const offsetOptions=[[-1,'Следующий'],[0,'Текущий'],[1,'Предыдущий'],[2,'Позапрошлый'],[3,'Три месяца назад']];
 const percentInput=(k,v)=>input(k,(v/100).toFixed(2),'type="number" step="0.01" min="0" max="1000" required');
@@ -381,12 +381,14 @@ function payrollSheet(){
  row('Надбавки и премия',p.allowances.length+' надбавок · '+p.premium/100+'% премия','',btn('payroll-allowances','Открыть','smallbtn outline'))+
  row('Рабочее время','График, нормы и фактические часы','',btn('payroll-hours','Открыть','smallbtn outline'))+
  row('Разовые начисления',(p.monthlyExtras||[]).length+' записей · доплаты, замещения, премии','',btn('payroll-extras','Открыть','smallbtn outline'))+
+ row('Резерв НДФЛ','Обычные доходы РФ · по годам','',btn('payroll-tax-reserve','Открыть','smallbtn outline'))+
  row('Отпуск и матпомощь',p.leaves.length+' периодов','',btn('payroll-leave-settings','Настроить','smallbtn outline'))+
+ row('Средний заработок для отпуска',p.vacationAuto?'По истории (при 12 полных записях)':'Ручное среднее','',btn('payroll-vacation-history','Открыть','smallbtn outline'))+
  row('Отпуска','Добавить или изменить даты','',btn('payroll-leaves','Открыть','smallbtn outline'))+
  row('Уже полученные авансы','Для окончательного расчёта','',btn('payroll-advance','Указать','smallbtn outline'))+
  row('Особые даты выплат','Досрочная зарплата перед праздниками','',btn('payroll-dates','Открыть','smallbtn outline'))+row('Календарь',Object.keys(cal).join(', '),'',btn('payroll-calendar','Обновить','smallbtn outline')))+
  (rec.length?'<p class="note">При включении выбери прежние правила для временной замены. При выключении они автоматически вернутся.</p>':'')+
- (!cal[+today().slice(0,4)]||!cal[+B.add(today(),90).slice(0,4)]?'<p class="note">На часть периода календарь ещё не подтверждён: прогноз предварительный.</p>':'')+(effect.length?'<section class="note"><b>После отпуска выплаты будут меньше</b>'+small('Не трать отпускные как дополнительный доход: снижение выплат относительно обычного графика составляет '+RUB(effect.reduce((n,i)=>n+i.reduction,0))+'. Это ориентир, не отдельное списание средств.')+grouped(effect.slice(0,12).map(i=>row(e(i.name),formatDate(i.date,true)+' · ожидается '+RUB(i.expected),'<b class="negative">−'+RUB(i.reduction)+'</b>')).join(''))+'</section>':'')+heading('Ближайшие 90 дней')+(preview.length?grouped(preview.map(i=>row(e(i.name),formatDate(i.date,true)+' · '+e(i.note),RUB(i.amount))).join('')):empty('Нет расчётных выплат. Настрой оклад и даты.')));
+ (!cal[+today().slice(0,4)]||!cal[+B.add(today(),90).slice(0,4)]?'<p class="note">На часть периода календарь ещё не подтверждён: прогноз предварительный.</p>':'')+(effect.length?'<section class="note"><b>После отпуска выплаты будут меньше</b>'+small('Не трать отпускные как дополнительный доход: снижение выплат относительно обычного графика составляет '+RUB(effect.reduce((n,i)=>n+i.reduction,0))+'. Это ориентир, не отдельное списание средств.')+grouped(effect.slice(0,12).map(i=>row(e(i.name),formatDate(i.date,true)+' · ожидается '+RUB(i.expected),'<b class="negative">−'+RUB(i.reduction)+'</b>')).join(''))+'</section>':'')+heading('Ближайшие 90 дней')+small(p.enabled?'Ожидаемые выплаты не являются текущим остатком. В лимит входит только указанная надёжная часть.':'Предварительный расчёт. Пока модуль выключен, эти выплаты не участвуют в лимите.')+(preview.length?grouped(preview.map(i=>row(e(i.name),formatDate(i.date,true)+' · '+e(i.note)+(i.status==='received'?' · Получено':i.status==='skipped'?' · Пропущено':''),'<b>'+RUB(i.amount)+'</b>'+small(i.status==='received'||i.status==='skipped'?'Не будущий доход':(p.enabled?'В лимите: ':'При включении: ')+RUB(i.minimum??i.amount)))).join('')):empty('Нет расчётных выплат. Настрой оклад и даты.')));
 }
 function payrollForm(enable=false){
  const p=payrollConfig(), old=state.rules.filter(r=>r.enabled!==false&&r.kind==='income'&&!r.id.startsWith('payroll-'));
@@ -449,19 +451,35 @@ function payrollExtra(id){
  const p=payrollConfig(),x=(p.monthlyExtras||[]).find(v=>v.id===id);
  form(x?'Изменить начисление':'Добавить разовое начисление',field('Месяц начисления',input('month',x?.month||today().slice(0,7),'type="month" required'))+field('Название',input('name',x?.name||'','maxlength="80" required'))+field('Сумма до удержаний, ₽',input('amount',raw(x?.amount||0),'inputmode="decimal" required'))+check('premium','Учитывать это начисление в базе ежемесячной премии',!!x?.premium),d=>edit(s=>{s.settings.payroll={...p,monthlyExtras:[...(p.monthlyExtras||[]).filter(v=>v.id!==id),{id:id||B.uid(),month:d.month,name:val(d.name,'Название'),amount:amt(d.amount,true),premium:!!d.premium}]}},'Начисление сохранено'),{other:x?btn('payroll-remove-extra','Удалить','danger',x.id):''});
 }
+function payrollTaxReserve(){
+ const p=payrollConfig();if(!p.salary)return payrollForm();
+ const rows=Object.entries(p.taxReserve||{}).sort().map(([year,base])=>{const t=P.russianTax(base);return row(e(year),RUB(base)+' · налог '+RUB(t.tax),e(t.rate/100)+'%',btn('payroll-remove-tax-reserve','Удалить','smallbtn outline',year))}).join('');
+ form('Резерв НДФЛ',field('Год фактической выплаты',input('year',today().slice(0,4),'type="number" min="2025" max="2099" required'))+field('Ожидаемая налогооблагаемая сумма за весь год, ₽',input('base','','inputmode="decimal" required'))+small('Для обычных доходов налоговых резидентов РФ по шкале с 2025 года. Повышенная ставка применяется только к превышению порога. В безопасном лимите используем максимальную ставку этого диапазона; это консервативный резерв, не расчёт удержания бухгалтерией. Ожидаемые выплаты продолжают использовать ставку из общих настроек. При изменении закона уточни правила. Для особых ставок используй общие настройки.')+(rows?grouped(rows):empty('Резерв не настроен.')),
+ d=>edit(s=>{s.settings.payroll={...p,taxReserve:{...p.taxReserve,[d.year]:nonnegative(d.base)}}},'Резерв НДФЛ сохранён'));
+}
+function payrollVacationHistory(){
+ const p=payrollConfig();if(!p.salary)return payrollForm();
+ const rows=Object.entries(p.vacationHistory||{}).sort(([a],[b])=>b.localeCompare(a)).map(([m,v])=>row(monthName(m),'Исключено '+v.excluded+' календ. дн.',RUB(v.gross),btn('payroll-vacation-month','Изменить','smallbtn outline',m))).join('');
+ sheet('Средний заработок для отпуска',small('Для каждого будущего отпуска берутся 12 календарных месяцев перед месяцем его начала. Вноси только начисления, учитываемые при расчёте среднего (без отпускных, больничных, матпомощи и других исключаемых сумм). Если записи неполные, используется ручное среднее из настроек отпуска. Неизвестные месяцы не заменяются нулём.')+grouped(p.leaves.map(l=>{const v=P.vacationAverage(p,l.from,1);return row(formatDate(l.from,true),v.complete?'Заполнены 12 месяцев':'Не заполнено '+v.missing.length+' мес.',RUB(v.average)+(v.complete?' / день':' · ручное'))}).join(''))+(rows?grouped(rows):empty('История начислений пока пуста.'))+btn('payroll-vacation-month','Добавить месяц','primary full')+btn('payroll-leave-settings','Настройки среднего','outline full'));
+}
+function payrollVacationMonth(id){
+ const p=payrollConfig(),v=(p.vacationHistory||{})[id];
+ form(v?'Изменить месяц':'Добавить месяц для отпускных',field('Месяц',input('month',id||P.shift(today().slice(0,7),-1),'type="month" required'))+field('Учтённый заработок до удержаний, ₽',input('gross',v?raw(v.gross):'','inputmode="decimal" required'))+field('Календарные дни вне расчёта',input('excluded',v?.excluded||0,'type="number" min="0" max="31" required'))+small('В полном месяце исключённых дней 0. Для неполного месяца указываются календарные дни исключаемого периода, не рабочие.'),d=>edit(s=>{const h={...p.vacationHistory};if(id&&id!==d.month)delete h[id];h[d.month]={gross:nonnegative(d.gross),excluded:+d.excluded};s.settings.payroll={...p,vacationHistory:h}},'Месяц сохранён'),{other:v?btn('payroll-remove-vacation-month','Удалить','danger',id):''});
+}
 function payrollLeaveSettings(){
  const p=payrollConfig();if(!p.salary)return payrollForm();
- form('Отпускные и матпомощь',field('Основных дней отпуска',input('vacationDays',p.vacationDays,'type="number" min="0" max="366" required'))+field('Дополнительных дней',input('extraDays',p.extraDays,'type="number" min="0" max="366" required'))+field('Средний дневной заработок для отпускных, ₽ (до удержаний)',input('dailyVacation',raw(p.dailyVacation),'inputmode="decimal" required'))+field('Материальная помощь, % оклада',percentInput('aidPercent',p.aidPercent))+check('aidIncluded','Удерживать другие взносы с матпомощи',p.aidIncluded),
- d=>edit(s=>{s.settings.payroll={...p,vacationDays:+d.vacationDays,extraDays:+d.extraDays,dailyVacation:nonnegative(d.dailyVacation),aidPercent:pctVal(d.aidPercent),aidIncluded:!!d.aidIncluded}},'Настройки отпуска сохранены'),{description:'Средний заработок бери из расчётного листа или у бухгалтера. Налоговая оценка настраивается в зарплате.'});
+ form('Отпускные и матпомощь',field('Основных дней отпуска',input('vacationDays',p.vacationDays,'type="number" min="0" max="366" required'))+field('Дополнительных дней',input('extraDays',p.extraDays,'type="number" min="0" max="366" required'))+check('vacationAuto','Рассчитывать средний заработок по введённым 12 месяцам',p.vacationAuto)+field('Средний дневной заработок вручную, ₽ (резервный вариант)',input('dailyVacation',raw(p.dailyVacation),'inputmode="decimal" required'))+field('Материальная помощь, % оклада',percentInput('aidPercent',p.aidPercent))+check('aidIncluded','Удерживать другие взносы с матпомощи',p.aidIncluded),
+ d=>edit(s=>{s.settings.payroll={...p,vacationDays:+d.vacationDays,extraDays:+d.extraDays,vacationAuto:!!d.vacationAuto,dailyVacation:nonnegative(d.dailyVacation),aidPercent:pctVal(d.aidPercent),aidIncluded:!!d.aidIncluded}},'Настройки отпуска сохранены'),{description:'При неполной истории используется введённое вручную среднее; если оно неизвестно, отпускные не будут выдумываться. Налоговая оценка настраивается в зарплате.'});
 }
 function payrollLeaves(){
- const p=payrollConfig();if(!p.salary)return payrollForm();
- sheet('Периоды отпуска',grouped(p.leaves.map(l=>row(formatDate(l.from,true)+' – '+formatDate(l.to,true),'Выплата '+formatDate(l.pay,true)+(l.aid?' · матпомощь':''),'',btn('payroll-leave','Изменить','smallbtn outline',l.id))).join(''))+btn('payroll-leave','Добавить часть отпуска','primary full'));
+ const p=payrollConfig();if(!p.salary)return payrollForm();const cal={...P.bundled,...state.settings.payrollCalendar};
+ sheet('Периоды отпуска',grouped(p.leaves.map(l=>{const q=P.vacationQuote(p,l);return row(formatDate(l.from,true)+' – '+formatDate(l.to,true),'Выплата '+formatDate(l.pay,true)+(l.aid?' · матпомощь':'')+' · '+q.days+' дн.'+(p.vacationAuto&&!q.complete?' · неполная история':'')+(l.pay>P.vacationPayDate(l.from,cal)?' · уточни срок выплаты':''),RUB(q.gross),btn('payroll-leave','Изменить','smallbtn outline',l.id))}).join(''))+btn('payroll-leave','Добавить часть отпуска','primary full'));
 }
 function payrollLeave(id){
- const p=payrollConfig(),l=p.leaves.find(x=>x.id===id);
- form(l?'Изменить отпуск':'Добавить отпуск',field('Начало',input('from',l?.from||today(),'type="date" required'))+field('Последний день',input('to',l?.to||today(),'type="date" required'))+field('Дата выплаты отпускных',input('pay',l?.pay||B.add(today(),-3),'type="date" required'))+check('aid','Получить материальную помощь с этой частью',l?.aid)+field('Дата матпомощи (если отличается от отпускных)',input('aidPay',l?.aidPay||'','type="date"')),
- d=>edit(s=>{s.settings.payroll={...p,leaves:[...p.leaves.filter(x=>x.id!==id),{id:id||B.uid(),from:d.from,to:d.to,pay:d.pay,aid:!!d.aid,aidPay:d.aidPay||d.pay}]}},'Отпуск сохранён'),{other:l?btn('payroll-delete-leave','Удалить','danger',id):''});
+ const p=payrollConfig(),l=p.leaves.find(x=>x.id===id),cal={...P.bundled,...state.settings.payrollCalendar};
+ form(l?'Изменить отпуск':'Добавить отпуск',field('Начало',input('from',l?.from||today(),'type="date" required'))+field('Последний день',input('to',l?.to||today(),'type="date" required'))+field('Дата выплаты отпускных',input('pay',l?.pay||P.vacationPayDate(today(),cal),'type="date" required'))+check('aid','Получить материальную помощь с этой частью',l?.aid)+field('Дата матпомощи (если отличается от отпускных)',input('aidPay',l?.aidPay||'','type="date"')),
+ d=>edit(s=>{s.settings.payroll={...p,leaves:[...p.leaves.filter(x=>x.id!==id),{id:id||B.uid(),from:d.from,to:d.to,pay:d.pay,aid:!!d.aid,aidPay:d.aidPay||d.pay}]}},'Отпуск сохранён'),{description:'Дата выплаты предлагается за 3 календарных дня до начала, с переносом на предыдущий рабочий день. Если работодатель платит раньше или дата уже известна, укажи её вручную.',other:l?btn('payroll-delete-leave','Удалить','danger',id):''});
+ if(!l){const f=$('#modal form'),from=f.querySelector('[name=from]'),pay=f.querySelector('[name=pay]');let manual=false;pay.addEventListener('input',()=>{manual=true});from.addEventListener('change',()=>{if(from.value&&!manual)pay.value=P.vacationPayDate(from.value,cal)});}
 }
 function payrollDates(){
  const p=payrollConfig();if(!p.salary)return payrollForm();
@@ -890,6 +908,11 @@ function action(a,id){
  case 'payroll-extra':return payrollExtra(id);
  case 'payroll-remove-extra':return confirmDialog('Удалить начисление?','Будущий прогноз пересчитается. Подтверждённые операции сохранятся.',()=>edit(s=>{s.settings.payroll.monthlyExtras=s.settings.payroll.monthlyExtras.filter(x=>x.id!==id)},'Начисление удалено'));
  case 'payroll-remove-month-total':edit(s=>{delete s.settings.payroll.monthlyTotals[id]},'Поправка удалена');return close();
+ case 'payroll-tax-reserve':return payrollTaxReserve();
+ case 'payroll-remove-tax-reserve':edit(s=>{delete s.settings.payroll.taxReserve[id]},'Резерв НДФЛ удалён');return close();
+ case 'payroll-vacation-history':return payrollVacationHistory();
+ case 'payroll-vacation-month':return payrollVacationMonth(id);
+ case 'payroll-remove-vacation-month':edit(s=>{delete s.settings.payroll.vacationHistory[id]},'Месяц удалён');return close();
  case 'payroll-leave-settings':return payrollLeaveSettings();
  case 'payroll-leaves':return payrollLeaves();
  case 'payroll-leave':return payrollLeave(id);

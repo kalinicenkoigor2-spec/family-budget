@@ -65,3 +65,48 @@ test('120 stress cases: one-time accruals never inflate conservative payroll and
   assert.equal(mon(q,P.shift(m,1)).extraItems.length,0);
  }
 });
+
+test('oversized advance reduces reliable premium before optional one-time income can fund spending',()=>{
+ let p=config();p.premiumFloor=10000;p.monthlyExtras=[{id:'one',name:'Uncertain',month:'2026-12',amount:5000000,premium:false}];let dec=mon(p,'2026-12'),nov=mon(p,'2026-11');p.actualAdvance['2026-12']=dec.netRegular+1000000;let s=P.projection(p,'2026-12-28','2027-03-01').find(x=>x.id==='payroll-s-2026-12');assert.ok(s);assert.equal(s.minimum,nov.netRegularPremium-1000000);assert.ok(s.amount>s.minimum);
+ p.actualAdvance['2026-12']=dec.netRegular+nov.netRegularPremium+1;s=P.projection(p,'2026-12-28','2027-03-01').find(x=>x.id==='payroll-s-2026-12');assert.equal(s.minimum,0);
+});
+test('Russian ordinary-income annual tax: all bracket boundaries and ruble rounding',()=>{
+ const cases=[[0,0,1300],[240000000,31200000,1300],[300000000,40200000,1500],[500000000,70200000,1500],[2000000000,340200000,1800],[5000000000,940200000,2000],[5100000000,962200000,2200]];
+ for(const [income,tax,rate] of cases)assert.deepEqual(P.russianTax(income),{tax,rate});
+ assert.equal(P.russianTax(384).tax,0);assert.equal(P.russianTax(385).tax,100);
+ assert.equal(P.russianTax(240000001).rate,1500);assert.throws(()=>P.russianTax(-1));assert.throws(()=>P.russianTax(1.5));
+});
+test('optional tax reserve lowers only safe cash and follows the actual payment year, not earned month',()=>{
+ const p=config();p.salaryDay=12;p.payDates={'s:2027-01':'2026-12-28'};p.actualAdvance={'2026-12':4000000};p.premiumFloor=10000;const base=P.projection(p,'2026-12-28','2027-04-01');const q={...p,taxReserve:{2026:300000000,2027:600000000}},a=P.projection(q,'2026-12-28','2027-04-01');
+ const early=a.find(x=>x.id==='payroll-s-2026-12'),old=base.find(x=>x.id===early.id);assert.equal(early.date,'2026-12-28');assert.equal(early.amount,old.amount);assert.ok(early.minimum<old.minimum);const s=mon(p,'2026-12'),pr=mon(p,'2026-11');const net15=g=>g-Math.round(g*.15)-Math.round(g*.01);assert.equal(early.minimum,Math.max(0,net15(s.regularGross)+net15(pr.regularPremiumGross)-4000000));
+ for(const x of a){const y=base.find(v=>v.id===x.id);assert.equal(x.amount,y.amount);assert.ok(x.minimum<=y.minimum)}
+});
+test('12-month vacation average, incomplete months, leap February, and missing records',()=>{
+ const p=config();p.vacationAuto=true;p.vacationHistory={};for(let m='2026-01';m<='2026-12';m=P.shift(m,1))p.vacationHistory[m]={gross:10000000,excluded:0};
+ let q=P.vacationAverage(p,'2027-01-15',14);assert.ok(q.complete);assert.equal(q.average,Math.round(120000000/(12*29.3)));assert.equal(q.gross,Math.round(120000000*14/(12*29.3)));
+ p.vacationHistory['2026-04']={gross:7000000,excluded:10};q=P.vacationAverage(p,'2027-01-15',14);const denom=29.3*(11+20/30);assert.equal(q.gross,Math.round(117000000*14/denom));
+ delete p.vacationHistory['2026-03'];q=P.vacationAverage(p,'2027-01-15',14);assert.equal(q.complete,false);assert.deepEqual(q.missing,['2026-03']);assert.equal(q.gross,p.dailyVacation*14);
+ p.vacationHistory={};for(let m='2024-01';m<='2024-12';m=P.shift(m,1))p.vacationHistory[m]={gross:10000000,excluded:0};p.vacationHistory['2024-02']={gross:5000000,excluded:14};q=P.vacationAverage(p,'2025-01-01',10);assert.equal(q.gross,Math.round(115000000*10/(29.3*(11+15/29))));
+ p.vacationHistory['2024-02']={gross:1,excluded:29};assert.throws(()=>P.validate(p,[{id:'card'}]));
+});
+test('vacation pay date avoids holidays; leave includes weekends, excludes statutory holidays',()=>{
+ assert.equal(P.vacationPayDate('2027-01-11'),'2026-12-30');assert.equal(P.vacationPayDate('2027-01-12'),'2026-12-30');const p=config();let q=P.vacationQuote(p,{from:'2026-12-30',to:'2027-01-12'});assert.equal(q.days,6);assert.equal(q.gross,6*p.dailyVacation);
+});
+test('800 randomized vacation denominators match independent formula and tax brackets never reduce cumulative tax',()=>{
+ let seed=91245;const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
+ for(let i=0;i<800;i++){
+  const start='2026-'+String(1+rnd(12)).padStart(2,'0')+'-15',p=config(),history={};let sum=0,den=0;for(let m=P.shift(start.slice(0,7),-12);m<start.slice(0,7);m=P.shift(m,1)){let n=+P.last(m).slice(-2),excluded=rnd(n+1),gross=excluded===n?0:100000+rnd(10000000);history[m]={gross,excluded};sum+=gross;den+=29.3*(n-excluded)/n;}p.vacationHistory=history;const days=1+rnd(31);let q=P.vacationAverage(p,start,days);assert.ok(q.complete);assert.ok(Math.abs(q.gross-Math.round(sum*days/den))<=1);const income=rnd(4000000000),extra=rnd(10000000);assert.ok(P.russianTax(income+extra).tax>=P.russianTax(income).tax);
+ }
+});
+
+test('240 integrated cash-flow scenarios: dated limits against independent daily simulator and naive averaging',()=>{
+ let seed=94271;const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};let feasible=0,naiveRisk=0,naiveConservativeRisk=0,ratedRisk=0;
+ function simulate(start,buffer,events,rate,d){let balance=start,low=start;for(let i=0;i<90;i++){const day=B.add(d,i),today=events.filter(x=>x.date===day);for(const x of today)if(x.kind==='expense')balance-=x.amount;low=Math.min(low,balance);if(i===0){balance-=rate;low=Math.min(low,balance)}for(const x of today)if(x.kind==='income')balance+=x.minimum??x.amount;if(i>0)balance-=rate;low=Math.min(low,balance)}return low-buffer;}
+ for(let i=0;i<240;i++){
+  const d='2027-'+String(1+rnd(8)).padStart(2,'0')+'-01',s=B.blank(),p=config();s.accounts=[{id:'card',name:'Synthetic',opening:3000000+rnd(10000000),asOf:d,spendable:true}];s.settings.buffer=rnd(1000000);p.start=d;p.salary=6500000+rnd(15000000);p.premiumFloor=rnd(10001);p.premiumBase=[0,1];p.salaryDay=10+rnd(5);p.advanceDay=20+rnd(8);p.taxReserve={'2027':100000000+rnd(400000000)};p.monthlyExtras=[{id:'extra',month:P.shift(d.slice(0,7),1),name:'Optional',amount:rnd(15000000)+1,premium:!!(i%2)}];if(i%3!==0){let from=B.add(d,20+rnd(35));p.leaves=[{id:'leave',from,to:B.add(from,9+rnd(8)),pay:P.vacationPayDate(from),aid:false}]};s.settings.payroll=p;
+  for(let k=0;k<8;k++){s.rules.push({id:'bill'+k,name:'Bill',kind:'expense',amount:100000+rnd(1800000),account:'card',start:B.add(d,rnd(85)),frequency:'once',interval:1,weekend:'none',category:'Test',note:'',enabled:true})};
+  const v=B.validate(s);P.sync(v,d);const view=B.budgetView(v,d),events=B.instances(v,d,B.add(d,89),false,d).filter(x=>x.status!=='received'&&x.status!=='paid'&&x.status!=='skipped');const cash=v.accounts[0].opening,buffer=v.settings.buffer;
+  if(simulate(cash,buffer,events,0,d)>=0){feasible++;if(simulate(cash,buffer,events,view.recommendation.cap,d)<0)ratedRisk++;const expected=events.reduce((a,x)=>a+(x.kind==='income'?x.amount:-x.amount),cash-buffer);const naive=Math.max(0,Math.floor(expected/90));if(simulate(cash,buffer,events,naive,d)<0)naiveRisk++;const lower=events.reduce((a,x)=>a+(x.kind==='income'?(x.minimum??x.amount):-x.amount),cash-buffer);const naiveLower=Math.max(0,Math.floor(lower/90));if(simulate(cash,buffer,events,naiveLower,d)<0)naiveConservativeRisk++;}
+ }
+ assert.ok(feasible>=120);assert.equal(ratedRisk,0);assert.ok(naiveRisk>0);console.log(`Synthetic benchmark: ${feasible} initially feasible, dated limit violations ${ratedRisk}, naive expected averaging violations ${naiveRisk}, naive conservative averaging violations ${naiveConservativeRisk}`);
+});
