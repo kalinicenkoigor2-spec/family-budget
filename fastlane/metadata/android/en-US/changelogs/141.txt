@@ -1,0 +1,1 @@
+Compatibility fixes for older Android WebView versions: restored navigation and dialogs, more compatible JavaScript, and a clear notice if WebView is missing or outdated. Budget calculations and saved data are unchanged.
