@@ -7,14 +7,24 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 26, device: pixel_2 }
+          - { api: 30, device: pixel_3a }
+          - { api: 34, device: pixel_6 }
+          - { api: 35, device: pixel_6 }
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: node --test tests/*.test.cjs
-      - run: |
+      - if: matrix.api == 35
+        run: node --test tests/*.test.cjs
+      - if: matrix.api == 35
+        run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
           python tests/payroll-ui.py
@@ -41,15 +51,15 @@ jobs:
             if [ "$variant" = old ]; then input="$RUNNER_TEMP/old/dist/FamilyBudget-unsigned.apk"; else input=dist/FamilyBudget-unsigned.apk; fi
             "$ANDROID_HOME/build-tools/35.0.1/apksigner" sign --ks "$RUNNER_TEMP/test.p12" --ks-pass pass:testonly --out "$RUNNER_TEMP/$variant.apk" "$input"
           done
-      - name: Android 15 emulator upgrade
+      - name: Android ${{ matrix.api }} emulator upgrade
         run: |
           set -euxo pipefail
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME" payroll-qa
-          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' 'system-images;android-35;default;x86_64'
-          echo no | avdmanager create avd --force --name budget_qa --path "$ANDROID_AVD_HOME/budget_qa.avd" --package 'system-images;android-35;default;x86_64' --device pixel_6
+          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' 'system-images;android-${{ matrix.api }};default;x86_64'
+          echo no | avdmanager create avd --force --name budget_qa --path "$ANDROID_AVD_HOME/budget_qa.avd" --package 'system-images;android-${{ matrix.api }};default;x86_64' --device ${{ matrix.device }}
           export ANDROID_SERIAL=emulator-5556
           "$ANDROID_HOME/emulator/emulator" -avd budget_qa -port 5556 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 2048 -cores 2 >payroll-qa/emulator.log 2>&1 &
           EMU=$!
@@ -57,11 +67,14 @@ jobs:
           for i in $(seq 1 36); do
             if ! kill -0 "$EMU" 2>/dev/null; then tail -80 payroll-qa/emulator.log; exit 1; fi
             boot=$(timeout 5 adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
-            ce=$(timeout 5 adb -s "$ANDROID_SERIAL" shell getprop sys.user.0.ce_available 2>/dev/null | tr -d '\r' || true)
-            if [[ "$boot" == 1 && "$ce" == true ]]; then break; fi
+            ready=$(timeout 8 adb -s "$ANDROID_SERIAL" shell pm path android 2>/dev/null | tr -d '\r' || true)
+            if [[ "$boot" == 1 && "$ready" == package:* ]]; then break; fi
             sleep 5
           done
-          test "$boot" = 1 && test "$ce" = true
+          test "$boot" = 1 && [[ "$ready" == package:* ]]
+          adb shell getprop ro.build.version.release
+          adb shell dumpsys webviewupdate
+          sleep 10
           adb shell input keyevent 82
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
@@ -78,7 +91,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: payroll-qa
+          name: payroll-qa-api-${{ matrix.api }}
           path: |
             payroll-qa/
             dist/FamilyBudget-unsigned.apk
