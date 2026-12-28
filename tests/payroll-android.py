@@ -19,6 +19,9 @@ def wait_for(text,seconds=40):
   time.sleep(2)
  if last is not None:print('Last visible controls:',visible(last))
  raise AssertionError('Visible screen missing: '+text)
+def valid_bounds(n):
+ a,b,c,d=map(int,re.findall(r'\d+',n.attrib.get('bounds','[0,0][0,0]')))
+ return c>a and d>b
 def tap(n):
  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.attrib['bounds']))
  adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2));time.sleep(2)
@@ -29,7 +32,7 @@ def scroll():
 def click(text):
  for i in range(7):
   for n in tree().iter('node'):
-   if text in (n.attrib.get('text',''),n.attrib.get('content-desc','')):tap(n);return
+   if text in (n.attrib.get('text',''),n.attrib.get('content-desc','')) and valid_bounds(n):tap(n);return
   scroll()
  raise AssertionError('Visible control missing: '+text)
 def screenshot(name):

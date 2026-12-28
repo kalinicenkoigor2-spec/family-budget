@@ -64,12 +64,12 @@ function edit(fn,message='Сохранено',undo=false){
 function toast(msg,undo){
   clearTimeout(timer);
   const el=$('#toast');
-  el.replaceChildren(document.createTextNode(msg));el.hidden=false;
+  el.textContent=msg;el.hidden=false;
   if(undo){const b=document.createElement('button');b.type='button';b.textContent='Отменить';b.addEventListener('click',()=>{try{undo()}catch(err){toast(err.message)}});el.append(b)}
   timer=setTimeout(()=>{el.hidden=true;},undo?8000:4200);
 }
 function close(){
-  $('#modal').hidden=true;$('#modal').replaceChildren();document.body.style.overflow='';
+  $('#modal').hidden=true;$('#modal').textContent='';document.body.style.overflow='';
   if(lastFocused?.isConnected)lastFocused.focus({preventScroll:true});
 }
 function sheet(title,body,setup){
