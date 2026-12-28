@@ -370,6 +370,7 @@ function payrollCard(){
  const data=p.salary?P.month(p,today().slice(0,7),{...P.bundled,...state.settings.payrollCalendar}):null;
  return card('Зарплата · экспериментально',small(p.enabled?'Доходы рассчитываются автоматически.':'Необязательный расчёт зарплаты и отпуска.')+(data?grouped(row('Начисление за этот месяц','Оценка, без премии',RUB(data.gross))+row('Премия за этот месяц','Будет выплачена позже',RUB(data.premium))):'')+btn('payroll','Открыть','outline full'));
 }
+function payrollPreviewRow(i,enabled,detail){return row(e(i.name),formatDate(i.date,true)+(detail&&i.note?' · '+e(i.note):'')+(i.status==='received'?' · Получено':i.status==='skipped'?' · Пропущено':''),'<b class="nums">'+RUB(i.amount)+'</b>'+small(i.status==='received'||i.status==='skipped'?'Не будущий доход':(enabled?'В лимите: ':'При включении: ')+RUB(i.minimum??i.amount)))}
 function payrollSheet(){
  if(!mustAccount())return;
  const p=payrollConfig(),cal={...P.bundled,...state.settings.payrollCalendar};
@@ -389,7 +390,7 @@ function payrollSheet(){
  row('Уже полученные авансы','Для окончательного расчёта','',btn('payroll-advance','Указать','smallbtn outline'))+
  row('Особые даты выплат','Досрочная зарплата перед праздниками','',btn('payroll-dates','Открыть','smallbtn outline'))+row('Календарь',Object.keys(cal).join(', '),'',btn('payroll-calendar','Обновить','smallbtn outline'))+(!p.enabled?row('Автоматический расчёт','Ручная настройка для опытных пользователей','',btn('payroll-enable','Включить','smallbtn outline')):'')))+
  (p.salary&&rec.length?'<p class="note">При включении выбери прежние правила для временной замены. При выключении они автоматически вернутся.</p>':'')+
- (!cal[+today().slice(0,4)]||!cal[+B.add(today(),90).slice(0,4)]?'<p class="note">На часть периода календарь ещё не подтверждён: прогноз предварительный.</p>':'')+(effect.length?'<section class="note"><b>После отпуска выплаты будут меньше</b>'+small('Не трать отпускные как дополнительный доход: снижение выплат относительно обычного графика составляет '+RUB(effect.reduce((n,i)=>n+i.reduction,0))+'. Это ориентир, не отдельное списание средств.')+grouped(effect.slice(0,12).map(i=>row(e(i.name),formatDate(i.date,true)+' · ожидается '+RUB(i.expected),'<b class="negative">−'+RUB(i.reduction)+'</b>')).join(''))+'</section>':'')+heading('Ближайшие 90 дней')+small(p.enabled?'Ожидаемые выплаты не являются текущим остатком. В лимит входит только указанная надёжная часть.':'Предварительный расчёт. Пока модуль выключен, эти выплаты не участвуют в лимите.')+(preview.length?grouped(preview.map(i=>row(e(i.name),formatDate(i.date,true)+' · '+e(i.note)+(i.status==='received'?' · Получено':i.status==='skipped'?' · Пропущено':''),'<b>'+RUB(i.amount)+'</b>'+small(i.status==='received'||i.status==='skipped'?'Не будущий доход':(p.enabled?'В лимите: ':'При включении: ')+RUB(i.minimum??i.amount)))).join('')):empty('Нет расчётных выплат. Настрой оклад и даты.')));
+ (!cal[+today().slice(0,4)]||!cal[+B.add(today(),90).slice(0,4)]?'<p class="note">На часть периода календарь ещё не подтверждён: прогноз предварительный.</p>':'')+(effect.length?'<section class="note"><b>После отпуска выплаты будут меньше</b>'+small('Не трать отпускные как дополнительный доход: снижение выплат относительно обычного графика составляет '+RUB(effect.reduce((n,i)=>n+i.reduction,0))+'. Это ориентир, не отдельное списание средств.')+grouped(effect.slice(0,12).map(i=>row(e(i.name),formatDate(i.date,true)+' · ожидается '+RUB(i.expected),'<b class="negative">−'+RUB(i.reduction)+'</b>')).join(''))+'</section>':'')+heading('Ближайшие 90 дней')+small(p.enabled?'Ожидаемые выплаты не являются текущим остатком. В лимит входит только указанная надёжная часть.':'Предварительный расчёт. Пока модуль выключен, эти выплаты не участвуют в лимите.')+(preview.length?grouped(preview.slice(0,3).map(i=>payrollPreviewRow(i,p.enabled,false)).join(''))+pwDetails('Все выплаты и подробности',grouped(preview.map(i=>payrollPreviewRow(i,p.enabled,true)).join(''))):empty('Нет расчётных выплат. Настрой оклад и даты.')));
 }
 // The four setup screens edit a private draft; only the final review saves.
 const pwWeek=[0,480,480,480,480,480,0];
@@ -397,6 +398,7 @@ const pwTitles=['Оклад и надбавки','Даты выплат','Гра
 const pwDetails=(title,body)=>'<details class="pw-details"><summary>'+e(title)+'</summary><div class="pw-fields">'+body+'</div></details>';
 function payrollWizard(){
  if(!mustAccount())return;
+ clearTimeout(timer);$('#toast').hidden=true;
  let draft=clone(payrollConfig()),stage=0;
  const originallyEnabled=!!draft.enabled;
  const old=state.rules.filter(r=>r.kind==='income'&&r.enabled!==false&&!r.id.startsWith('payroll-'));
@@ -465,7 +467,7 @@ function payrollWizard(){
    field('Зарплата за какой месяц',select('salaryOffset',offsetOptions.slice(0,4),p.salaryOffset))+
    (p.premium?field('Премия за какой месяц',select('premiumOffset',offsetOptions,p.premiumOffset)):'<div hidden>'+select('premiumOffset',offsetOptions,p.premiumOffset)+'</div>')+
    field('Начать прогноз с даты',input('start',p.start,'type="date" required'))+
-   small('Если выплата уже получена досрочно, начни прогноз после неё и проверь старые планы. Праздничные переносы учитываются по календарю.')+
+   small('Праздничные переносы учитываются по календарю. Если зарплата уже пришла досрочно, подтверди старый план фактической датой: дата начала сама по себе не исключает будущую выплату.')+
    pwDetails('Особенности аванса',field('Аванс за какой месяц',select('advanceOffset',offsetOptions.slice(0,4),p.advanceOffset))+field('Аванс за дни с 1-го по',number('advanceCut',p.advanceCut,1,31)));
   }else if(stage===2){
    desc='Выбери свой график. Для обычной пятидневки ничего больше заполнять не надо.';
@@ -485,7 +487,7 @@ function payrollWizard(){
    desc='Предварительный прогноз на 90 дней. До включения фактические остатки и старые планы не меняются.';
    body='<div id="pw-preview" aria-live="polite"></div>'+
    (old.length?'<div class="pw-section"><h3>Прежние запланированные доходы</h3>'+small('Отметь те, которые новый расчёт должен заменить. Остальные доходы останутся.')+old.map((r,i)=>check('pause'+i,r.name+' · '+B.money(r.amount),p.replacedRules.includes(r.id))).join('')+check('reviewed','Оставшиеся доходы не дублируют зарплату и аванс',false)+'</div>':'')+
-   small('Прогноз не является расчётным листком. В безопасный лимит попадёт только надёжная часть. Премию и отпускные не стоит тратить заранее.');
+   small('Если уже полученная выплата осталась в прогнозе, не включай расчёт, пока не уточнишь старый план. Прогноз приблизительный. В лимит попадёт только надёжная часть дохода.');
    next=originallyEnabled?'Сохранить изменения':'Включить прогноз';
   }
   const progress=stage<4?'<div class="pw-progress" aria-label="Шаг '+stepNum+' из 4">'+Array.from({length:4},(_,i)=>'<span class="'+(i<=stage?'done':'')+'"></span>').join('')+'</div>'+small('Шаг '+stepNum+' из 4'):'';
@@ -493,7 +495,7 @@ function payrollWizard(){
    const f=el.querySelector('form'),err=f.querySelector('.error');let busy=false,counter=stage===0?p.allowances.length:p.leaves.length;
    const refreshSchedule=()=>{const v=f.elements.schedule?.value;if(v){for(const [id,on] of [['pw-cycle',v==='cycle'],['pw-week',v==='custom']]){const n=f.querySelector('#'+id);n.hidden=!on;for(const x of n.querySelectorAll('input'))x.disabled=!on;}}};
    if(stage===2){refreshSchedule();f.elements.schedule.addEventListener('change',refreshSchedule)}
-   const preview=()=>{if(stage!==4)return;const box=f.querySelector('#pw-preview');try{const q=read(f,false),s=candidate(q),xs=B.instances(s,today(),B.add(today(),90),false).filter(i=>i.ruleId.startsWith('payroll-'));box.innerHTML='<div class="pw-preview"><h3>Ожидаемые поступления</h3>'+ (xs.length?grouped(xs.map(payRow).join('')):empty('На этот период выплат пока нет.'))+'</div>'+(q.leaves.some(l=>l.to>=today()&&!P.vacationQuote(q,l).gross)?'<p class="note">Отпускные пока не рассчитаны: укажи средний заработок. Снижение зарплаты учитывается.</p>':'');}catch(ex){box.textContent=ex.message||'Не удалось рассчитать прогноз'}};
+   const preview=()=>{if(stage!==4)return;const box=f.querySelector('#pw-preview');try{const q=read(f,false),s=candidate(q),xs=B.instances(s,today(),B.add(today(),90),false).filter(i=>i.ruleId.startsWith('payroll-'));box.innerHTML='<div class="pw-preview"><h3>Ожидаемые поступления</h3>'+ (xs.length?grouped(xs.slice(0,3).map(payRow).join(''))+(xs.length>3?pwDetails('Все остальные выплаты на 90 дней',grouped(xs.slice(3).map(payRow).join(''))):''):empty('На этот период выплат пока нет.'))+'</div>'+(q.leaves.some(l=>l.to>=today()&&!P.vacationQuote(q,l).gross)?'<p class="note">Отпускные пока не рассчитаны: укажи средний заработок. Снижение зарплаты учитывается.</p>':'');}catch(ex){box.textContent=ex.message||'Не удалось рассчитать прогноз'}};
    if(stage===4){f.addEventListener('change',preview);preview()}
    f.addEventListener('click',ev=>{
     const target=ev.target.closest('button');if(!target)return;
