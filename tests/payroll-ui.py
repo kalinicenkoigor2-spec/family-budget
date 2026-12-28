@@ -59,7 +59,33 @@ with sync_playwright() as pw:
   assert state['settings']['payroll']['payDates']['s:'+month]==month+'-07'
   assert sum(r.get('payrollMonth')==month and r['id'].startswith('payroll-s-') and r['start']==month+'-07' for r in state['rules'])==1
   p.locator('[data-act=payroll]').click()
+  p.locator('#modal [data-act=payroll-extras]').click()
+  p.locator('#modal [data-act=payroll-extra]').click()
+  f=p.locator('#modal form')
+  f.locator('[name=name]').fill('Synthetic supplement')
+  f.locator('[name=amount]').fill('2500')
+  f.locator('[name=premium]').check()
+  f.locator('button[type=submit]').click()
+  assert not p.locator('#modal').is_visible()
+  state=p.evaluate("JSON.parse(localStorage['budget.local.v1'])")
+  assert state['settings']['payroll']['monthlyExtras'][0]['amount']==250000
+  assert state['settings']['payroll']['monthlyExtras'][0]['premium']
+  p.locator('[data-act=payroll]').click()
+  p.locator('#modal [data-act=payroll-hours]').click()
+  f=p.locator('#modal form')
+  current=p.evaluate("Budget.today().slice(0,7)")
+  f.locator('[name=month]').fill(current)
+  f.locator('[name=norm]').fill('160')
+  f.locator('[name=actualMonth]').fill('164')
+  f.locator('[name=firstMonth]').fill('72')
+  f.locator('button[type=submit]').click()
+  assert not p.locator('#modal').is_visible()
+  state=p.evaluate("JSON.parse(localStorage['budget.local.v1'])")
+  assert state['settings']['payroll']['monthlyTotals'][current]=={'actual':9840,'first':4320}
+  p.locator('[data-act=payroll]').click()
   p.locator('#modal [data-act=payroll-breakdown]').click()
+  assert 'Synthetic supplement' in p.locator('#modal').inner_text()
+
   assert 'Начислено без премии' in p.locator('#modal').inner_text()
   p.locator('#modal [data-act=close]').click()
   p.locator('[data-act=payroll]').click()

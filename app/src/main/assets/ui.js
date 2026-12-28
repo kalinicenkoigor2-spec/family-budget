@@ -64,12 +64,12 @@ function edit(fn,message='Сохранено',undo=false){
 function toast(msg,undo){
   clearTimeout(timer);
   const el=$('#toast');
-  el.textContent=msg;el.hidden=false;
+  el.replaceChildren(document.createTextNode(msg));el.hidden=false;
   if(undo){const b=document.createElement('button');b.type='button';b.textContent='Отменить';b.addEventListener('click',()=>{try{undo()}catch(err){toast(err.message)}});el.append(b)}
   timer=setTimeout(()=>{el.hidden=true;},undo?8000:4200);
 }
 function close(){
-  $('#modal').hidden=true;$('#modal').textContent='';document.body.style.overflow='';
+  $('#modal').hidden=true;$('#modal').replaceChildren();document.body.style.overflow='';
   if(lastFocused?.isConnected)lastFocused.focus({preventScroll:true});
 }
 function sheet(title,body,setup){
@@ -348,7 +348,7 @@ function categoryForm(oldName=null){
   {description:oldName===null?'Появится в списке операций и регулярных планов.':'Название обновится только в операциях и правилах выбранного типа. Суммы и даты не изменятся.'});
 }
 const P=window.Payroll;
-const payrollDefault=()=>({enabled:false,account:state.accounts[0]?.id||'',start:today(),salary:0,week:[0,480,480,480,480,480,0],advanceDay:25,salaryDay:10,advanceOffset:0,salaryOffset:1,premiumOffset:2,premium:0,premiumFloor:0,replacedRules:[],premiumBase:[],tax:1300,dues:0,advanceCut:15,dailyVacation:0,vacationDays:28,extraDays:0,aidPercent:0,aidIncluded:false,includeBase:true,allowances:[],leaves:[],hours:{},norms:{},rates:{},actualAdvance:{},payDates:{},online:true});
+const payrollDefault=()=>({enabled:false,account:state.accounts[0]?.id||'',start:today(),salary:0,week:[0,480,480,480,480,480,0],advanceDay:25,salaryDay:10,advanceOffset:0,salaryOffset:1,premiumOffset:2,premium:0,premiumFloor:0,replacedRules:[],premiumBase:[],tax:1300,dues:0,advanceCut:15,dailyVacation:0,vacationDays:28,extraDays:0,aidPercent:0,aidIncluded:false,includeBase:true,allowances:[],leaves:[],hours:{},norms:{},rates:{},monthlyTotals:{},monthlyExtras:[],actualAdvance:{},payDates:{},online:true});
 const payrollConfig=()=>state.settings.payroll||payrollDefault();
 const offsetOptions=[[-1,'Следующий'],[0,'Текущий'],[1,'Предыдущий'],[2,'Позапрошлый'],[3,'Три месяца назад']];
 const percentInput=(k,v)=>input(k,(v/100).toFixed(2),'type="number" step="0.01" min="0" max="1000" required');
@@ -380,6 +380,7 @@ function payrollSheet(){
  grouped(row('Автоматический расчёт',p.enabled?'Включён':'Выключен','',p.enabled?btn('payroll-disable','Отключить','smallbtn outline'):btn('payroll-enable','Включить','smallbtn primary'))+row('Оклад и даты выплат','Счёт, периоды, удержания','',btn('payroll-config','Настроить','smallbtn outline'))+row('Расшифровка начислений','За каждый месяц','',btn('payroll-breakdown','Открыть','smallbtn outline'))+
  row('Надбавки и премия',p.allowances.length+' надбавок · '+p.premium/100+'% премия','',btn('payroll-allowances','Открыть','smallbtn outline'))+
  row('Рабочее время','График, нормы и фактические часы','',btn('payroll-hours','Открыть','smallbtn outline'))+
+ row('Разовые начисления',(p.monthlyExtras||[]).length+' записей · доплаты, замещения, премии','',btn('payroll-extras','Открыть','smallbtn outline'))+
  row('Отпуск и матпомощь',p.leaves.length+' периодов','',btn('payroll-leave-settings','Настроить','smallbtn outline'))+
  row('Отпуска','Добавить или изменить даты','',btn('payroll-leaves','Открыть','smallbtn outline'))+
  row('Уже полученные авансы','Для окончательного расчёта','',btn('payroll-advance','Указать','smallbtn outline'))+
@@ -423,7 +424,7 @@ function payrollBreakdown(){
  const cal={...P.bundled,...state.settings.payrollCalendar};
  sheet('Расшифровка начислений',field('Месяц',input('payroll-month',today().slice(0,7),'type="month"'))+'<div id="payroll-breakdown"></div>',el=>{
   const draw=()=>{const m=el.querySelector('[name=payroll-month]').value;if(!/^20\d\d-\d\d$/.test(m))return;
-   const v=P.month(p,m,cal);el.querySelector('#payroll-breakdown').innerHTML=grouped(row('Часы','Отработано / норма',e(v.actual/60)+' / '+e(v.norm/60))+row('Оклад по часам','',RUB(v.base))+p.allowances.map((a,i)=>row(e(a.name),'',RUB(v.extras[i]))).join('')+row('Начислено без премии','',RUB(v.gross))+row('На руки без премии','Оценка',RUB(v.net))+row('Аванс','Оценка',RUB(v.advance))+row('Премия за этот месяц','Начисление до удержаний',RUB(v.premium))+row('Премия на руки','Выплата в выбранном месяце',RUB(v.netPremium)))+(v.known?'':small('Календарь предварительный.'));
+   const v=P.month(p,m,cal);el.querySelector('#payroll-breakdown').innerHTML=grouped(row('Часы','Отработано / норма',e(v.actual/60)+' / '+e(v.norm/60))+row('Оклад по часам','',RUB(v.base))+p.allowances.map((a,i)=>row(e(a.name),'',RUB(v.extras[i]))).join('')+v.extraItems.map(x=>row(e(x.name),x.premium?'В базе премии':'Разовое начисление',RUB(x.amount))).join('')+row('Начислено без премии','',RUB(v.gross))+row('На руки без премии','Оценка',RUB(v.net))+row('Аванс',v.advanceKnown?'Оценка':'Уточните часы первой половины месяца',RUB(v.advance))+row('Премия за этот месяц','Начисление до удержаний',RUB(v.premium))+row('Премия на руки','Выплата в выбранном месяце',RUB(v.netPremium)))+(v.known?'':small('Календарь предварительный.'));
   };el.querySelector('[name=payroll-month]').onchange=draw;draw();
  });
 }
@@ -431,11 +432,22 @@ function payrollHours(){
  const p=payrollConfig();if(!p.salary)return payrollForm();
  const names=['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
  form('Рабочие часы',check('cycle','Сменный график по циклу',!!p.cycle)+field('Первый рабочий день цикла',input('cycleStart',p.cycle?.start||today(),'type="date" required'))+field('Рабочих смен подряд',input('cycleOn',p.cycle?.on||2,'type="number" min="1" max="31" required'))+field('Выходных подряд',input('cycleOff',p.cycle?.off||2,'type="number" min="1" max="31" required'))+field('Часов за смену',input('cycleHours',(p.cycle?.minutes||720)/60,'type="number" step="0.01" min="0.01" max="24" required'))+heading('Обычный недельный график (если цикл выключен)')+names.map((n,i)=>field(n+' (часов)',input('w'+i,p.week[i]/60,'type="number" step="0.01" min="0" max="24" required'))).join('')+
- heading('Поправка фактических часов')+small('Фактические часы можно поправить для любого дня. При сменном графике норма считается по циклу; при другой норме укажи её вручную. Доплаты за ночь и сверхурочные пока вносятся отдельно.')+
+ heading('Поправка фактических часов')+small('Фактические часы можно поправить для любого дня. Если есть месячный итог из расчётного листка, его можно указать ниже. Доплаты за ночь и сверхурочные вноси отдельно в разовых начислениях.')+
  field('Дата',input('day','','type="date"'))+field('Отработано часов',input('actual','','type="number" step="0.01" min="0" max="24"'))+
  heading('Поправка нормы или оклада за месяц')+field('Месяц',input('month','','type="month"'))+field('Норма часов',input('norm','','type="number" min="0.01" step="0.01"'))+field('Оклад за месяц, ₽',input('rate','','inputmode="decimal"'))+
+ field('Отработано часов за месяц (необязательно)',input('actualMonth','','type="number" min="0" step="0.01"'))+field('Часов за первую половину (необязательно)',input('firstMonth','','type="number" min="0" step="0.01"'))+small('Итог из квитка заменяет расчёт по дням только за выбранный месяц. Без часов первой половины аванс остаётся оценочным.')+
+ grouped(Object.entries(p.monthlyTotals||{}).map(([m,t])=>row(e(m),'Всего: '+(t.actual==null?'по дням':e(t.actual/60))+' · аванс: '+(t.first==null?'по дням':e(t.first/60)),'',btn('payroll-remove-month-total','Удалить','smallbtn outline',m))).join(''))+
  grouped(Object.entries(p.hours).slice(-20).map(([k,v])=>row(formatDate(k,true),e(v/60)+' ч.','',btn('payroll-remove-hour','Удалить','smallbtn outline',k))).join('')),
- d=>edit(s=>{const q={...p,week:names.map((_,i)=>Math.round(+d['w'+i]*60)),hours:{...p.hours},norms:{...p.norms},rates:{...p.rates}};if(d.cycle)q.cycle={start:d.cycleStart,on:+d.cycleOn,off:+d.cycleOff,minutes:Math.round(+d.cycleHours*60)};else delete q.cycle;if(d.day&&d.actual!=='')q.hours[d.day]=Math.round(+d.actual*60);if(d.month&&d.norm!=='')q.norms[d.month]=Math.round(+d.norm*60);if(d.month&&d.rate!=='')q.rates[d.month]=amt(d.rate,true);s.settings.payroll=q},'График сохранён'));
+ d=>edit(s=>{const q={...p,week:names.map((_,i)=>Math.round(+d['w'+i]*60)),hours:{...p.hours},norms:{...p.norms},rates:{...p.rates}};if(d.cycle)q.cycle={start:d.cycleStart,on:+d.cycleOn,off:+d.cycleOff,minutes:Math.round(+d.cycleHours*60)};else delete q.cycle;if(d.day&&d.actual!=='')q.hours[d.day]=Math.round(+d.actual*60);if(d.month&&d.norm!=='')q.norms[d.month]=Math.round(+d.norm*60);if(d.month&&d.rate!=='')q.rates[d.month]=amt(d.rate,true);if(d.actualMonth!==''||d.firstMonth!==''){if(!d.month)throw Error('Выбери месяц для фактических часов');const totals={...(p.monthlyTotals||{})},v={...totals[d.month]};if(d.actualMonth!=='')v.actual=Math.round(+d.actualMonth*60);if(d.firstMonth!=='')v.first=Math.round(+d.firstMonth*60);totals[d.month]=v;q.monthlyTotals=totals;}s.settings.payroll=q},'График сохранён'));
+}
+function payrollExtras(){
+ const p=payrollConfig();if(!p.salary)return payrollForm();
+ const rows=(p.monthlyExtras||[]).slice().sort((a,b)=>b.month.localeCompare(a.month)).map(x=>row(e(x.name),e(x.month)+(x.premium?' · входит в базу премии':''),RUB(x.amount),btn('payroll-extra','Изменить','smallbtn outline',x.id))).join('');
+ sheet('Разовые начисления',small('Укажи начисление до удержаний за тот месяц, когда оно заработано. Оно попадёт в ожидаемый окончательный расчёт, но не увеличит безопасный лимит до получения. Не добавляй повторно сумму, уже включённую в обычные надбавки.')+(rows?grouped(rows):empty('Разовых начислений нет.'))+btn('payroll-extra','Добавить начисление','primary full'));
+}
+function payrollExtra(id){
+ const p=payrollConfig(),x=(p.monthlyExtras||[]).find(v=>v.id===id);
+ form(x?'Изменить начисление':'Добавить разовое начисление',field('Месяц начисления',input('month',x?.month||today().slice(0,7),'type="month" required'))+field('Название',input('name',x?.name||'','maxlength="80" required'))+field('Сумма до удержаний, ₽',input('amount',raw(x?.amount||0),'inputmode="decimal" required'))+check('premium','Учитывать это начисление в базе ежемесячной премии',!!x?.premium),d=>edit(s=>{s.settings.payroll={...p,monthlyExtras:[...(p.monthlyExtras||[]).filter(v=>v.id!==id),{id:id||B.uid(),month:d.month,name:val(d.name,'Название'),amount:amt(d.amount,true),premium:!!d.premium}]}},'Начисление сохранено'),{other:x?btn('payroll-remove-extra','Удалить','danger',x.id):''});
 }
 function payrollLeaveSettings(){
  const p=payrollConfig();if(!p.salary)return payrollForm();
@@ -874,6 +886,10 @@ function action(a,id){
  case 'payroll-breakdown':return payrollBreakdown();
  case 'payroll-disable':return confirmDialog('Отключить расчёт зарплаты?','Прежние правила доходов вернутся в прогноз, кроме уже полученных через расчёт выплат за тот же месяц. Фактические операции сохранятся.',()=>edit(s=>{s.settings.payroll.enabled=false},'Автоматический расчёт выключен'));
  case 'payroll-hours':return payrollHours();
+ case 'payroll-extras':return payrollExtras();
+ case 'payroll-extra':return payrollExtra(id);
+ case 'payroll-remove-extra':return confirmDialog('Удалить начисление?','Будущий прогноз пересчитается. Подтверждённые операции сохранятся.',()=>edit(s=>{s.settings.payroll.monthlyExtras=s.settings.payroll.monthlyExtras.filter(x=>x.id!==id)},'Начисление удалено'));
+ case 'payroll-remove-month-total':edit(s=>{delete s.settings.payroll.monthlyTotals[id]},'Поправка удалена');return close();
  case 'payroll-leave-settings':return payrollLeaveSettings();
  case 'payroll-leaves':return payrollLeaves();
  case 'payroll-leave':return payrollLeave(id);

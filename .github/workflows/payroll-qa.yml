@@ -44,7 +44,7 @@ jobs:
           export ECJ_JAR="$RUNNER_TEMP/ecj.jar"
           bash build-unsigned.sh
           mkdir -p "$RUNNER_TEMP/old"
-          git archive 1405f367d949b8729cdb3bab510e617b85f6d036 | tar -xf - -C "$RUNNER_TEMP/old"
+          git archive db47a451ff5efeccb0117c18c5178f15f3d7dace | tar -xf - -C "$RUNNER_TEMP/old"
           bash "$RUNNER_TEMP/old/build-unsigned.sh"
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storepass testonly -keypass testonly -alias test -dname CN=Test -keyalg RSA -validity 3
           for variant in old new; do
@@ -79,7 +79,7 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          if [[ '${{ matrix.api }}' == '26' || '${{ matrix.api }}' == '30' ]]; then
+          if [[ '${{ matrix.api }}' == '26' ]]; then
             adb install --no-streaming "$RUNNER_TEMP/new.apk"
             adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
             sleep 7

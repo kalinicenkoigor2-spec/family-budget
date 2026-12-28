@@ -35,7 +35,7 @@ function validate(p,accounts){
  const label=v=>typeof v==='string'&&v.trim()&&v.length<=80?v.trim():fail('Введите название надбавки');
  const arr=(v,max)=>Array.isArray(v)&&v.length<=max?v:fail('Слишком много записей');
  const account=accounts.some(a=>a.id===p.account)?p.account:fail('Выберите счёт зарплаты');
- const o={account,enabled:p.enabled===true,start:d(p.start),salary:n(p.salary,1,MAX),week:arr(p.week,7).map(x=>n(x,0,1440)),advanceDay:n(p.advanceDay,1,31),salaryDay:n(p.salaryDay,1,31),advanceOffset:n(p.advanceOffset,-1,2),salaryOffset:n(p.salaryOffset,-1,2),premiumOffset:n(p.premiumOffset,-1,3),premium:n(p.premium,0,100000),premiumFloor:n(p.premiumFloor??0,0,10000),replacedRules:[...new Set(arr(p.replacedRules??[],300).map(v=>typeof v==='string'&&/^[a-zA-Z0-9._:-]{1,140}$/.test(v)&&!v.startsWith('payroll-')?v:fail('Некорректное правило дохода')))],premiumBase:arr(p.premiumBase,20).map(x=>n(x,0,19)),tax:n(p.tax,0,10000),dues:n(p.dues,0,10000),advanceCut:n(p.advanceCut,1,31),dailyVacation:n(p.dailyVacation,0,MAX),vacationDays:n(p.vacationDays,0,366),extraDays:n(p.extraDays,0,366),aidPercent:n(p.aidPercent,0,100000),aidIncluded:p.aidIncluded===true,includeBase:p.includeBase===true,allowances:arr(p.allowances,20).map(a=>({name:label(a.name),type:a.type==='fixed'?'fixed':'percent',percent:n(a.percent??0,0,100000),amount:n(a.amount??0,0,MAX),prorate:a.prorate!==false,advance:a.advance!==false})),leaves:arr(p.leaves,100).map(l=>({id:typeof l.id==='string'&&/^[a-zA-Z0-9-]{1,60}$/.test(l.id)?l.id:fail('Некорректный ID отпуска'),from:d(l.from),to:d(l.to),pay:d(l.pay),aid:l.aid===true,aidPay:l.aidPay?d(l.aidPay):d(l.pay)})),hours:{},norms:{},rates:{},actualAdvance:{},payDates:{},online:p.online!==false};
+ const o={account,enabled:p.enabled===true,start:d(p.start),salary:n(p.salary,1,MAX),week:arr(p.week,7).map(x=>n(x,0,1440)),advanceDay:n(p.advanceDay,1,31),salaryDay:n(p.salaryDay,1,31),advanceOffset:n(p.advanceOffset,-1,2),salaryOffset:n(p.salaryOffset,-1,2),premiumOffset:n(p.premiumOffset,-1,3),premium:n(p.premium,0,100000),premiumFloor:n(p.premiumFloor??0,0,10000),replacedRules:[...new Set(arr(p.replacedRules??[],300).map(v=>typeof v==='string'&&/^[a-zA-Z0-9._:-]{1,140}$/.test(v)&&!v.startsWith('payroll-')?v:fail('Некорректное правило дохода')))],premiumBase:arr(p.premiumBase,20).map(x=>n(x,0,19)),tax:n(p.tax,0,10000),dues:n(p.dues,0,10000),advanceCut:n(p.advanceCut,1,31),dailyVacation:n(p.dailyVacation,0,MAX),vacationDays:n(p.vacationDays,0,366),extraDays:n(p.extraDays,0,366),aidPercent:n(p.aidPercent,0,100000),aidIncluded:p.aidIncluded===true,includeBase:p.includeBase===true,allowances:arr(p.allowances,20).map(a=>({name:label(a.name),type:a.type==='fixed'?'fixed':'percent',percent:n(a.percent??0,0,100000),amount:n(a.amount??0,0,MAX),prorate:a.prorate!==false,advance:a.advance!==false})),leaves:arr(p.leaves,100).map(l=>({id:typeof l.id==='string'&&/^[a-zA-Z0-9-]{1,60}$/.test(l.id)?l.id:fail('Некорректный ID отпуска'),from:d(l.from),to:d(l.to),pay:d(l.pay),aid:l.aid===true,aidPay:l.aidPay?d(l.aidPay):d(l.pay)})),hours:{},norms:{},rates:{},monthlyTotals:{},monthlyExtras:[],actualAdvance:{},payDates:{},online:p.online!==false};
  if(p.cycle)o.cycle={start:d(p.cycle.start),on:n(p.cycle.on,1,31),off:n(p.cycle.off,1,31),minutes:n(p.cycle.minutes,1,1440)};
  if(o.week.length!==7||!o.cycle&&o.week.every(x=>!x)||o.tax+o.dues>=10000||o.salaryOffset<o.advanceOffset||o.salaryOffset===o.advanceOffset&&o.salaryDay<=o.advanceDay||new Set(o.leaves.map(l=>l.id)).size!==o.leaves.length)fail('Проверь график, удержания и порядок выплат');
  o.premiumBase=[...new Set(o.premiumBase)].filter(i=>i<o.allowances.length);
@@ -43,6 +43,16 @@ function validate(p,accounts){
  for(const [k,v] of Object.entries(p.actualAdvance||{})){if(!date(k+'-01')||Object.keys(o.actualAdvance).length>=1200)fail('Некорректный месяц аванса');o.actualAdvance[k]=n(v,0,MAX)}
  for(const [k,v] of Object.entries(p.norms||{})){if(!date(k+'-01')||Object.keys(o.norms).length>=1200)fail('Некорректный месяц нормы');o.norms[k]=n(v,1,44640)}
  for(const [k,v] of Object.entries(p.rates||{})){if(!date(k+'-01')||Object.keys(o.rates).length>=1200)fail('Некорректный месяц оклада');o.rates[k]=n(v,1,MAX)}
+ for(const [k,v] of Object.entries(p.monthlyTotals||{})){
+  if(!date(k+'-01')||Object.keys(o.monthlyTotals).length>=1200||!v||typeof v!=='object')fail('Некорректный месяц фактических часов');
+  const t={};if(v.actual!=null)t.actual=n(v.actual,0,44640);if(v.first!=null)t.first=n(v.first,0,21600);
+  if(t.first!=null&&t.actual!=null&&t.first>t.actual)fail('Часы аванса больше часов месяца');
+  if(Object.keys(t).length)o.monthlyTotals[k]=t;
+ }
+ const extraIds=new Set();for(const x of arr(p.monthlyExtras??[],1200)){
+  if(!x||typeof x.id!=='string'||!/^[a-zA-Z0-9._:-]{1,140}$/.test(x.id)||extraIds.has(x.id)||!date(x.month+'-01'))fail('Некорректное разовое начисление');
+  extraIds.add(x.id);o.monthlyExtras.push({id:x.id,month:x.month,name:label(x.name),amount:n(x.amount,1,MAX),premium:x.premium===true});
+ }
  for(const [k,v] of Object.entries(p.payDates||{})){
   if(!/^[as]:20\d\d-\d\d$/.test(k)||!date(k.slice(2)+'-01')||Object.keys(o.payDates).length>=1200)fail('Некорректный месяц особой выплаты');
   const actual=d(v),scheduled=nominal(k.slice(2),k[0]==='a'?o.advanceDay:o.salaryDay);
@@ -66,12 +76,15 @@ function month(p,m,cal=bundled){
   const absent=p.leaves.some(l=>d>=l.from&&d<=l.to);
   const h=absent?0:(p.hours[d]??planned);actual+=h;if(+d.slice(-2)<=p.advanceCut)first+=h;
  }
+ const totals=p.monthlyTotals?.[m];actual=totals?.actual??actual;first=totals?.first??first;if(first>actual){if(totals?.first!=null)fail('Часы аванса больше часов месяца');first=actual;}
  norm=p.norms?.[m]??norm; const rate=p.rates?.[m]??p.salary;
  const wage=(h,partial=false)=>{const base=roundRatio(rate,h,norm),extras=p.allowances.map(a=>{const full=a.type==='fixed'?a.amount:pct(rate,a.percent);return partial&&a.advance===false?0:a.prorate===false?(partial?0:full):a.type==='fixed'?roundRatio(full,h,norm):pct(base,a.percent)});return {base,extras,gross:base+extras.reduce((a,b)=>a+b,0)}};
  const whole=wage(actual),part=wage(first,true);
- const prem=pct(whole.base+p.premiumBase.reduce((a,i)=>a+whole.extras[i],0),p.premium);
- const net=gross=>gross-pct(gross,p.tax)-pct(gross,p.dues);
- return {norm,actual,base:whole.base,extras:whole.extras,gross:whole.gross,premium:prem,advance:net(part.gross),net:net(whole.gross),netPremium:net(prem),known:!!cal[+m.slice(0,4)]};
+ const extraItems=(p.monthlyExtras||[]).filter(x=>x.month===m),extraGross=extraItems.reduce((sum,x)=>sum+x.amount,0);
+ const premBase=whole.base+p.premiumBase.reduce((a,i)=>a+whole.extras[i],0),regularPrem=pct(premBase,p.premium);
+ const prem=pct(premBase+extraItems.filter(x=>x.premium).reduce((sum,x)=>sum+x.amount,0),p.premium);
+ const net=gross=>gross-pct(gross,p.tax)-pct(gross,p.dues),gross=whole.gross+extraGross;
+ return {norm,actual,advanceKnown:totals?.actual==null||totals?.first!=null,base:whole.base,extras:whole.extras,extraItems,gross,premium:prem,advance:net(part.gross),net:net(gross),netRegular:net(whole.gross),netPremium:net(prem),netRegularPremium:net(regularPrem),known:!!cal[+m.slice(0,4)]};
 }
 function previousWork(d,cal){for(let i=0;i<31;i++){if(status(d,cal).work)return d;d=add(d,-1)}return fail('Календарь не содержит рабочих дней')}
 function projection(p,asOf,through,cal=bundled,received={}){
@@ -85,10 +98,10 @@ function projection(p,asOf,through,cal=bundled,received={}){
   const supplied=received[sm]??p.actualAdvance[sm], deducted=supplied??s.advance;
   const netSalary=Math.max(0,s.net-deducted),expected=Math.max(0,s.net+pr.netPremium-deducted);
   if(advanceDate> (p.payDates?.['s:'+m]||previousWork(salaryNom,cal)))fail('Особая дата аванса оказалась позже окончательной зарплаты');
-  const salaryMin=p.includeBase&&s.known&&status(salaryNom,cal).known&&(supplied!=null||advanceDate>=asOf)?netSalary:0;
-  const premiumMin=p.includeBase&&pr.known&&status(salaryNom,cal).known&&(supplied!=null||advanceDate>=asOf)?pct(pr.netPremium,p.premiumFloor??0):0;
+  const salaryMin=p.includeBase&&s.known&&status(salaryNom,cal).known&&(supplied!=null||advanceDate>=asOf)?Math.max(0,s.netRegular-deducted):0;
+  const premiumMin=p.includeBase&&pr.known&&status(salaryNom,cal).known&&(supplied!=null||advanceDate>=asOf)?pct(pr.netRegularPremium,p.premiumFloor??0):0;
   const anticipated=a.advance;
-  if(p.actualAdvance[am]==null&&received[am]==null)push('payroll-a-'+am,'Аванс',advanceNom,anticipated,p.includeBase&&a.known&&status(advanceNom,cal).known?anticipated:0,'Начисление за '+am,'Аванс',am,p.payDates?.['a:'+m]);
+  if(p.actualAdvance[am]==null&&received[am]==null)push('payroll-a-'+am,'Аванс',advanceNom,anticipated,p.includeBase&&a.known&&a.advanceKnown&&status(advanceNom,cal).known?anticipated:0,'Начисление за '+am,'Аванс',am,p.payDates?.['a:'+m]);
   push('payroll-s-'+sm,'Зарплата и премия',salaryNom,expected,salaryMin+premiumMin,'Зарплата за '+sm+' · премия за '+pm+' · после аванса '+(netSalary/100).toFixed(2)+' ₽ + премия '+(pr.netPremium/100).toFixed(2)+' ₽ · аванс учтён '+(deducted/100).toFixed(2)+(supplied==null&&advanceDate<asOf?' · аванс оценочный, уточните фактический':'') ,'Зарплата',sm,p.payDates?.['s:'+m]);
  }
  for(const l of p.leaves){let days=0;for(let d=l.from;d<=l.to;d=add(d,1))if(!holiday(d))days++;
