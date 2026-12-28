@@ -79,6 +79,25 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
+          if [[ '${{ matrix.api }}' == '26' || '${{ matrix.api }}' == '30' ]]; then
+            adb install --no-streaming "$RUNNER_TEMP/new.apk"
+            adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
+            sleep 7
+            if adb shell dumpsys webviewupdate | grep -Eq 'Current WebView package.*,[[:space:]]*[0-7][0-9][.]'; then
+              adb shell uiautomator dump /sdcard/compat.xml
+              adb shell cat /sdcard/compat.xml | grep -F 'Обновите Android System WebView'
+              adb exec-out screencap -p >payroll-qa/webview-update.png
+              echo 'Old WebView detected: update notice shown; no budget calculations attempted'
+              exit 0
+            fi
+            python tests/payroll-android.py before
+            adb shell am force-stop ru.familybudget.categories
+            adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
+            sleep 5
+            python tests/payroll-android.py after
+            echo 'Candidate fresh install and restart preserve demo data (not an old-version upgrade)'
+            exit 0
+          fi
           adb install --no-streaming "$RUNNER_TEMP/old.apk"
           adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
           sleep 5

@@ -52,6 +52,7 @@ public final class MainActivity extends Activity {
   if(hasPin())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
   if(web==null){
+   if(!compatibleWebView()){showWebViewUpdate();return;}
    web=new WebView(this);
    WebSettings w=web.getSettings();w.setJavaScriptEnabled(true);w.setDomStorageEnabled(false);w.setAllowFileAccess(false);w.setAllowContentAccess(false);w.setBlockNetworkLoads(true);w.setJavaScriptCanOpenWindowsAutomatically(false);w.setSupportMultipleWindows(false);
    if(Build.VERSION.SDK_INT>=26)w.setSafeBrowsingEnabled(false);
@@ -74,6 +75,19 @@ public final class MainActivity extends Activity {
    });
    web.addJavascriptInterface(new Bridge(),"Local");installView(web);web.loadUrl(ENTRY);
   }else{installView(web);web.onResume();}
+ }
+ // BigInt and ES2020 syntax require a modern WebView even on Android 8.
+ boolean compatibleWebView(){
+  android.content.pm.PackageInfo pkg=WebView.getCurrentWebViewPackage();
+  if(pkg==null||pkg.versionName==null)return false;
+  try{return Integer.parseInt(pkg.versionName.split("[.]",2)[0])>=80;}catch(NumberFormatException e){return false;}
+ }
+ void showWebViewUpdate(){
+  LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setGravity(Gravity.CENTER_VERTICAL);layout.setPadding(dp(32),dp(28),dp(32),dp(28));
+  boolean dark=systemDark();
+  TextView title=new TextView(this);title.setText("Обновите Android System WebView");title.setTextSize(25);title.setTextColor(dark?0xffe1e3e4:0xff292e31);layout.addView(title);
+  TextView note=new TextView(this);note.setText("Для точных денежных расчётов нужен современный системный WebView. Обновите Android System WebView (или Chrome, если он является системным просмотрщиком) через официальный магазин вашего устройства. Данные бюджета не изменены. Удалять приложение не нужно.");note.setTextSize(16);note.setTextColor(dark?0xffb4b8ba:0xff62696b);note.setPadding(0,dp(12),0,dp(20));layout.addView(note);
+  Button retry=new Button(this);retry.setText("Проверить снова");retry.setOnClickListener(v->build());layout.addView(retry);installView(layout);
  }
  void showRendererRecovery(){
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setGravity(Gravity.CENTER_VERTICAL);layout.setPadding(dp(32),dp(28),dp(32),dp(28));

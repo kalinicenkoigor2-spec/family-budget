@@ -513,15 +513,15 @@ function reconcile(state,accountId,target,date=today()){
  if(!a.checkedOn||date>=a.checkedOn){
   if(a.checkedOn&&a.checkedOn!==date&&!(a.zeroChecks||[]).includes(a.checkedOn)&&
      !(state.adjustments||[]).some(x=>x.account===a.id&&x.date===a.checkedOn&&x.reason!=='historyEdit'))
-   (a.zeroChecks??=[]).push(a.checkedOn);
+   (a.zeroChecks??(a.zeroChecks=[])).push(a.checkedOn);
   a.checkedOn=date;delete a.needsReview;
  }
  for(const t of state.tx)if(t.date===date&&t.afterCheck?.includes(accountId)){
   t.afterCheck=t.afterCheck.filter(id=>id!==accountId);if(!t.afterCheck.length)delete t.afterCheck;
  }
- if(!amount){if(!(a.zeroChecks||[]).includes(date))(a.zeroChecks??=[]).push(date);return null;}
+ if(!amount){if(!(a.zeroChecks||[]).includes(date))(a.zeroChecks??(a.zeroChecks=[])).push(date);return null;}
  const x={id:uid(),account:accountId,date,amount};
- (state.adjustments??=[]).push(x);return x;
+ (state.adjustments??(state.adjustments=[])).push(x);return x;
 }
 function lastCheckedDate(state,account,date=today()){
  const c=state.accounts.find(a=>a.id===account);if(!c)return null;
@@ -588,14 +588,14 @@ function changeTransaction(state,newTx,oldId=null,handling=''){
  }
  if(oldId)state.tx=state.tx.filter(t=>t.id!==oldId);
  if(newTx)state.tx.push(newTx);
- if(handling==='preserve')(state.adjustments??=[]).push(...corrections);
+ if(handling==='preserve')(state.adjustments??(state.adjustments=[])).push(...corrections);
  else if(handling==='change')for(const x of anchors){const a=state.accounts.find(a=>a.id===x.account);if(a){a.needsReview=true;}}
  return newTx;
 }
 function dataHealth(state,date=today()){
  const accounts=state.accounts.filter(a=>a.spendable).map(a=>{
   const lastChange=(state.adjustments||[]).filter(x=>x.account===a.id&&x.date<=date&&x.reason!=='historyEdit').reduce((d,x)=>!d||x.date>d?x.date:d,null);
-  const verified=[a.checkedOn,lastChange,...(a.zeroChecks||[])].filter(d=>d&&d>=a.asOf&&d<=date).sort().at(-1)||null;
+  const verified=[a.checkedOn,lastChange,...(a.zeroChecks||[])].filter(d=>d&&d>=a.asOf&&d<=date).sort().slice(-1)[0]||null;
   const reference=verified||a.asOf;
   return {id:a.id,verified,lastChange,days:verified?diff(verified,date):null,needsReview:!!a.needsReview,stale:!!a.needsReview||diff(reference,date)>7};
  });
@@ -747,7 +747,7 @@ function recordLoanExtra(state,loanId,opts){
   state.tx.push(tx);
  }
  if(tx)tx.purpose='loanExtra';
- const extra={date,amount,...(tx?{txId:tx.id}:{})};(l.extras??=[]).push(extra);
+ const extra={date,amount,...(tx?{txId:tx.id}:{})};(l.extras??(l.extras=[])).push(extra);
  if(principal!=null)l.principal=principal;
  return extra;
 }
