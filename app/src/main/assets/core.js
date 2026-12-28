@@ -130,6 +130,7 @@ function instances(state,start,end,includeClosed=false,ref=today()){
    const id=r.id+':'+orig;if(seen.has(id))return;seen.add(id);
    const p=state.overrides[id]||{}, linked=tx.get(id), t=linked&&linked.date<=ref&&linked.kind===(r.to?'transfer':r.kind)?linked:null, date=p.date||adjusted(r,orig);
    if(date<start||date>=end||r.enabled===false&&!includeClosed)return;
+   if(P.suppressed(state,r)&&!t&&!p.historical&&!p.skip)return;
    if(r.end&&orig>r.end&&!(linked||p.skip||p.historical))return;
    let status=t&&(r.kind==='income'?'received':'paid')||(p.skip?'skipped':p.historical?r.kind==='income'?'received':'paid':date<ref?'late':date===ref?'expected':'planned');
    if(!includeClosed&&['paid','received','skipped'].includes(status))return;

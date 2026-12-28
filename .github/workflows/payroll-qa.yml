@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -21,7 +21,13 @@ jobs:
       - name: Build candidate and base APK
         run: |
           set -eux
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.1'
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.1/aapt2"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit | xargs dirname >> "$GITHUB_PATH"
           curl -fsSL https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.40.0/ecj-3.40.0.jar -o "$RUNNER_TEMP/ecj.jar"
           echo "05cc22a24e7982970f63a405fc6c820bc80b806f27f3c5a6236fc475f8f7152b  $RUNNER_TEMP/ecj.jar" | sha256sum -c
           export ECJ_JAR="$RUNNER_TEMP/ecj.jar"
@@ -38,7 +44,7 @@ jobs:
         run: |
           set -eux
           sudo chmod 666 /dev/kvm
-          sdkmanager 'system-images;android-35;google_apis;x86_64'
+          sdkmanager 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
           echo no | avdmanager create avd -n budget_qa -k 'system-images;android-35;google_apis;x86_64' --force
           emulator -avd budget_qa -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >"$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 300 adb wait-for-device
