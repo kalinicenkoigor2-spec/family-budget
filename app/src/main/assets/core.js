@@ -64,7 +64,7 @@ function validate(src){
  }
  const ai=new Set(dst.accounts.map(a=>a.id)),accountBy=new Map(dst.accounts.map(a=>[a.id,a]));
  const account=s=>ai.has(s)?s:fail('Счёт не найден');
- for(const r of arr(src.rules,300)){const end=r.end?date(r.end):'';if(end&&end<date(r.start))fail('Дата окончания раньше первой даты правила');const to=r.to?account(r.to):'';if(to&&(r.kind!=='expense'||to===r.account||!accountBy.get(r.account)?.spendable))fail('План перевода: выберите источник в бюджете и другой собственный счёт');dst.rules.push({id:key(r.id),name:label(r.name),kind:pick(r.kind,['income','expense']),amount:num(r.amount,1),account:account(r.account),category:opt(r.category,100),note:opt(r.note,500),start:date(r.start),frequency:pick(r.frequency,['once','daily','weekly','monthly','yearly','custom']),interval:num(r.interval??1,1,366),weekend:pick(r.weekend??'none',['none','prev','next']),salary:r.salary===true,remind:num(r.remind??0,0,30),enabled:r.enabled!==false,...(end?{end}:{}),...(to?{to}:{}) ,...(r.minimum!=null?{minimum:r.kind==='income'?num(r.minimum,0,r.amount):fail('Минимум применяется только к доходу')}:{}),...(r.transferOrder!=null?{transferOrder:num(r.transferOrder,1,999)}:{})});}
+ for(const r of arr(src.rules,300)){const end=r.end?date(r.end):'';if(end&&end<date(r.start))fail('Дата окончания раньше первой даты правила');const to=r.to?account(r.to):'';if(to&&(r.kind!=='expense'||to===r.account||!accountBy.get(r.account)?.spendable))fail('План перевода: выберите источник в бюджете и другой собственный счёт');dst.rules.push({id:key(r.id),name:label(r.name),kind:pick(r.kind,['income','expense']),amount:num(r.amount,1),account:account(r.account),category:opt(r.category,100),note:opt(r.note,500),start:date(r.start),frequency:pick(r.frequency,['once','daily','weekly','monthly','yearly','custom']),interval:num(r.interval??1,1,366),weekend:pick(r.weekend??'none',['none','prev','next']),salary:r.salary===true,remind:num(r.remind??0,0,30),enabled:r.enabled!==false,...(end?{end}:{}),...(to?{to}:{}) ,...(r.minimum!=null?{minimum:r.kind==='income'?num(r.minimum,0,r.amount):fail('Минимум применяется только к доходу')}:{}),...(r.transferOrder!=null?{transferOrder:num(r.transferOrder,1,999)}:{}),...(r.id.startsWith('payroll-')&&r.payrollMonth?{payrollMonth:date(r.payrollMonth+'-01').slice(0,7)}:{})});}
  const externalIds=new Set();
  for(const t of arr(src.tx,20000)){
   const a=account(t.account), kind=pick(t.kind,['income','expense','transfer']);
@@ -125,12 +125,12 @@ function nominalOccurrence(r,orig){
 }
 function adjusted(r,s){const w=new Date(rawDate(s)).getUTCDay();if(r.weekend==='prev')return add(s,w===0?-2:w===6?-1:0);if(r.weekend==='next')return add(s,w===0?1:w===6?2:0);return s}
 function instances(state,start,end,includeClosed=false,ref=today()){
- const tx=new Map(state.tx.filter(t=>t.occurrence).map(t=>[t.occurrence,t])), out=[], seen=new Set(), byRule=new Map(state.rules.map(r=>[r.id,r])),ruleIndex=new Map(state.rules.map((r,i)=>[r.id,i+1]));
+ const suppress=P.suppression(state),tx=new Map(state.tx.filter(t=>t.occurrence).map(t=>[t.occurrence,t])), out=[], seen=new Set(), byRule=new Map(state.rules.map(r=>[r.id,r])),ruleIndex=new Map(state.rules.map((r,i)=>[r.id,i+1]));
  const emit=(r,orig)=>{
    const id=r.id+':'+orig;if(seen.has(id))return;seen.add(id);
    const p=state.overrides[id]||{}, linked=tx.get(id), t=linked&&linked.date<=ref&&linked.kind===(r.to?'transfer':r.kind)?linked:null, date=p.date||adjusted(r,orig);
    if(date<start||date>=end||r.enabled===false&&!includeClosed)return;
-   if(P.suppressed(state,r)&&!t&&!p.historical&&!p.skip)return;
+   if(suppress(r,orig)&&!t&&!p.historical&&!p.skip)return;
    if(r.end&&orig>r.end&&!(linked||p.skip||p.historical))return;
    let status=t&&(r.kind==='income'?'received':'paid')||(p.skip?'skipped':p.historical?r.kind==='income'?'received':'paid':date<ref?'late':date===ref?'expected':'planned');
    if(!includeClosed&&['paid','received','skipped'].includes(status))return;
