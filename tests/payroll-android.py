@@ -61,21 +61,27 @@ try:
   assert before==after,('Demo amounts changed after upgrade',before,after)
   screenshot('android-upgraded-demo')
   click('Настройки')
-  for i in range(7):
+  # Older WebViews expose off-screen HTML elements in the accessibility tree.
+  # Scroll to the actual button before tapping so its bounds cannot hit the nav bar.
+  size=adb('shell','wm','size').decode()
+  w,h=map(int,re.findall(r'(\d+)x(\d+)',size)[-1])
+  for i in range(12):
    root=tree()
-   if 'Зарплата' in xml_text(root) and 'Необязательный расчёт зарплаты' in xml_text(root):
-    screenshot('android-payroll-entry');break
+   candidates=[]
+   for n in root.iter('node'):
+    sub=xml_text(n)
+    if 'Необязательный расчёт зарплаты' in sub:
+     buttons=[x for x in n.iter('node') if x.attrib.get('text')=='Открыть' or x.attrib.get('content-desc')=='Открыть']
+     if buttons:candidates.append((len(sub),buttons[0]))
+   if candidates:
+    button=min(candidates,key=lambda x:x[0])[1]
+    x1,y1,x2,y2=map(int,re.findall(r'\d+',button.attrib.get('bounds','[0,0][0,0]')))
+    if valid_bounds(button) and y1>0 and y2<h*.82 and x1>=0 and x2<=w:
+     screenshot('android-payroll-entry')
+     tap(button)
+     break
    scroll()
-  else:raise AssertionError('salary settings entry missing')
-  # Locate the actual payroll card's button, rather than another "Открыть".
-  candidates=[]
-  for n in root.iter('node'):
-   sub=xml_text(n)
-   if 'Необязательный расчёт зарплаты' in sub:
-    buttons=[x for x in n.iter('node') if x.attrib.get('text')=='Открыть' or x.attrib.get('content-desc')=='Открыть']
-    if buttons:candidates.append((len(sub),buttons[0]))
-  assert candidates,'Payroll button missing from accessibility hierarchy'
-  tap(min(candidates,key=lambda x:x[0])[1])
+  else:raise AssertionError('Visible salary settings button missing')
   wait_for('Экспериментальная функция')
   screenshot('android-payroll-sheet')
   crash=adb('logcat','-d','-b','crash').decode('utf-8','replace')
