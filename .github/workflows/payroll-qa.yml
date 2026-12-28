@@ -42,19 +42,34 @@ jobs:
           done
       - name: Android 15 emulator upgrade
         run: |
-          set -eux
+          set -euxo pipefail
+          test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-          sdkmanager 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
-          echo no | avdmanager create avd -n budget_qa -k 'system-images;android-35;google_apis;x86_64' --force
-          emulator -avd budget_qa -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >"$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 300 adb wait-for-device
-          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME" payroll-qa
+          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' 'system-images;android-35;default;x86_64'
+          echo no | avdmanager create avd --force --name budget_qa --path "$ANDROID_AVD_HOME/budget_qa.avd" --package 'system-images;android-35;default;x86_64' --device pixel_6
+          export ANDROID_SERIAL=emulator-5556
+          "$ANDROID_HOME/emulator/emulator" -avd budget_qa -port 5556 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 2048 -cores 2 >payroll-qa/emulator.log 2>&1 &
+          EMU=$!
+          trap 'tail -80 payroll-qa/emulator.log; adb -s "$ANDROID_SERIAL" emu kill || true; if kill -0 "$EMU" 2>/dev/null; then kill "$EMU" || true; fi' EXIT
+          for i in $(seq 1 36); do
+            if ! kill -0 "$EMU" 2>/dev/null; then tail -80 payroll-qa/emulator.log; exit 1; fi
+            boot=$(timeout 5 adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            ce=$(timeout 5 adb -s "$ANDROID_SERIAL" shell getprop sys.user.0.ce_available 2>/dev/null | tr -d '\r' || true)
+            if [[ "$boot" == 1 && "$ce" == true ]]; then break; fi
+            sleep 5
+          done
+          test "$boot" = 1 && test "$ce" = true
           adb shell input keyevent 82
-          adb install "$RUNNER_TEMP/old.apk"
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb install --no-streaming "$RUNNER_TEMP/old.apk"
           adb shell am start -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
           sleep 5
           python tests/payroll-android.py before
-          adb install -r "$RUNNER_TEMP/new.apk"
+          adb install -r --no-streaming "$RUNNER_TEMP/new.apk"
           adb shell am start -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
           sleep 5
           python tests/payroll-android.py after
