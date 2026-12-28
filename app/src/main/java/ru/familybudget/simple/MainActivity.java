@@ -16,6 +16,8 @@ import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.*;
 import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.concurrent.*;
@@ -139,6 +141,29 @@ public final class MainActivity extends Activity {
  @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("importKind",importKind);}
  @Override protected void onDestroy(){super.onDestroy();if(web!=null){web.removeJavascriptInterface("Local");web.destroy();}io.shutdown();}
  final class Bridge {
+  @JavascriptInterface public void refreshPayrollCalendar(boolean manual){
+   if(locked)return;
+   final long now=System.currentTimeMillis();
+   final SharedPreferences cache=getSharedPreferences("payroll-calendar-refresh",MODE_PRIVATE);
+   if(!manual&&now-cache.getLong("last",0)<86400000L&&now>=cache.getLong("last",0))return;
+   io.execute(()->{
+    String result="";HttpURLConnection conn=null;
+    try{
+     // Fixed public data endpoint: no account, identifiers, ledger or query parameters.
+     conn=(HttpURLConnection)new URL("https://raw.githubusercontent.com/kalinicenkoigor2-spec/family-budget/main/calendar/production.json").openConnection();
+     conn.setConnectTimeout(5000);conn.setReadTimeout(5000);conn.setInstanceFollowRedirects(false);
+     conn.setRequestProperty("Accept","application/json");
+     if(conn.getResponseCode()!=200)throw new IOException("Calendar HTTP");
+     try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+      byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(out.size()+n>100000)throw new IOException("Calendar too large");out.write(buf,0,n);}
+      result=new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8)).toString();
+     }
+     cache.edit().putLong("last",now).apply();
+    }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
+    final String data=result;
+    runOnUiThread(()->{if(!locked&&web!=null&&!isFinishing()&&!isDestroyed())web.evaluateJavascript("window.onPayrollCalendar("+JSONObject.quote(data)+","+manual+")",null);});
+   });
+  }
   @JavascriptInterface public String load(){if(locked)return "";try{return db.read();}catch(Exception e){return "!Ошибка чтения локальной базы";}}
   @JavascriptInterface public String save(String s){if(locked)return "Бюджет заблокирован";try{db.write(s);return "";}catch(Exception e){return "Не удалось записать бюджет";}}
   @JavascriptInterface public void setTheme(String theme){if(!"light".equals(theme)&&!"dark".equals(theme)&&!"system".equals(theme))return;runOnUiThread(()->{if(!locked&&web!=null&&!theme.equals(budgetTheme)){budgetTheme=theme;bars();}});}

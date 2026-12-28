@@ -1,0 +1,4 @@
+# Production calendar (Russia)
+Date facts from Government decrees of 24.09.2025 No. 1466 and 17.09.2026 No. 1187. Cross-checked with all monthly working-time norms in the production calendars for 2026 and 2027 at https://www.consultant.ru/law/ref/calendar/proizvodstvennye/2026/ and https://www.consultant.ru/law/ref/calendar/proizvodstvennye/2027/.
+The built-in calendar works offline. Optional refresh retrieves this fixed JSON file over HTTPS without personal information. Only validated date data go to the local ledger; a failed refresh retains the cached and built-in data. Unknown years are preliminary, not guaranteed cash flow.
+For each year: off = additional days off (including observed holidays); short = dates reduced by one hour; work = rescheduled working days (value is the original weekday). Fixed statutory holidays are calculated locally. Add new years only after approval and checking monthly work-hour totals.

@@ -1,5 +1,6 @@
 (function(root,factory){const api=factory();if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Budget=api})(this,function(){
 'use strict';
+const P=typeof module!=='undefined'&&module.exports?require('./payroll.js'):globalThis.Payroll;
 const DAY=86400000, MAX=10000000000;
 const dict=()=>Object.create(null), fail=s=>{throw Error(s)};
 const checked=n=>Number.isSafeInteger(n)?n:fail('Суммы архива слишком велики для точного расчёта. Исходные данные не изменены.');
@@ -104,7 +105,7 @@ function validate(src){
    if(!defaultCategories.includes(name)&&!seen.has(categoryKey(name))&&dst.incomeCategories.length<500){dst.incomeCategories.push(name);seen.add(categoryKey(name))}
   }
  }
- const s=src.settings||{};dst.settings={buffer:num(s.buffer??0),delayGuard:pick(s.delayGuard??0,[0,3,7]),mode:pick(s.mode??'auto',['auto','income','salary','30','guard']),theme:pick(s.theme??'system',['system','light','dark']),done:s.done===true};return dst
+ const s=src.settings||{};dst.settings={buffer:num(s.buffer??0),delayGuard:pick(s.delayGuard??0,[0,3,7]),mode:pick(s.mode??'auto',['auto','income','salary','30','guard']),theme:pick(s.theme??'system',['system','light','dark']),done:s.done===true};if(s.payroll!=null)dst.settings.payroll=P.validate(s.payroll,dst.accounts);if(s.payrollCalendar!=null)dst.settings.payrollCalendar=P.validateCalendar(s.payrollCalendar);return dst
 }
 function recur(r,k){
  const n=k*(r.interval||1),s=r.start;

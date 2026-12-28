@@ -1,0 +1,131 @@
+(function(root,factory){const api=factory(typeof module!=='undefined'&&module.exports?require('./payroll-calendar.js'):root.PayrollCalendar);if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Payroll=api})(this,function(bundled){
+'use strict';
+const DAY=86400000, MAX=10000000000;
+const fail=s=>{throw Error(s)};
+const date=s=>typeof s==='string'&&/^20\d\d-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+const add=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
+const shift=(m,n)=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7)-1+n,1)).toISOString().slice(0,7);
+const last=m=>add(shift(m,1)+'-01',-1);
+const nominal=(m,d)=>m+'-'+String(Math.min(d,+last(m).slice(-2))).padStart(2,'0');
+const wd=d=>new Date(d+'T00:00:00Z').getUTCDay();
+const holiday=d=>['01-01','01-02','01-03','01-04','01-05','01-06','01-07','01-08','02-23','03-08','05-01','05-09','06-12','11-04'].includes(d.slice(5));
+const roundRatio=(n,a,b)=>{if(!b)return 0;return Number((BigInt(n)*BigInt(a)+BigInt(b)/2n)/BigInt(b))};
+const pct=(n,p)=>roundRatio(n,p,10000);
+function status(d,cal=bundled){
+ const y=cal[+d.slice(0,4)], k=d.slice(5);
+ if(holiday(d)||y?.off.includes(k))return {work:false,short:false,known:!!y,weekday:wd(d)};
+ const moved=y?.work[k], weekday=moved??wd(d);
+ const work=moved!=null||weekday!==0&&weekday!==6;
+ return {work,short:work&&(y?y.short.includes(k):holiday(add(d,1))),known:!!y,weekday};
+}
+function dayHours(d,p,cal=bundled){
+ const s=status(d,cal);
+ if(p.cycle){
+  const n=Math.floor((Date.parse(d+'T00:00:00Z')-Date.parse(p.cycle.start+'T00:00:00Z'))/DAY),span=p.cycle.on+p.cycle.off;
+  return ((n%span)+span)%span<p.cycle.on?p.cycle.minutes:0;
+ }
+ const y=cal[+d.slice(0,4)], k=d.slice(5);
+ if(holiday(d)||y?.off.includes(k))return 0;
+ return Math.max(0,p.week[s.weekday]-(s.short?60:0))
+}
+function validate(p,accounts){
+ if(p==null)return null;
+ const n=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max?v:fail('Некорректное значение в настройках зарплаты');
+ const d=v=>date(v)?v:fail('Некорректная дата зарплаты');
+ const label=v=>typeof v==='string'&&v.trim()&&v.length<=80?v.trim():fail('Введите название надбавки');
+ const arr=(v,max)=>Array.isArray(v)&&v.length<=max?v:fail('Слишком много записей');
+ const account=accounts.some(a=>a.id===p.account)?p.account:fail('Выберите счёт зарплаты');
+ const o={account,enabled:p.enabled===true,start:d(p.start),salary:n(p.salary,1,MAX),week:arr(p.week,7).map(x=>n(x,0,1440)),advanceDay:n(p.advanceDay,1,31),salaryDay:n(p.salaryDay,1,31),advanceOffset:n(p.advanceOffset,-1,2),salaryOffset:n(p.salaryOffset,-1,2),premiumOffset:n(p.premiumOffset,-1,3),premium:n(p.premium,0,100000),premiumBase:arr(p.premiumBase,20).map(x=>n(x,0,19)),tax:n(p.tax,0,10000),dues:n(p.dues,0,10000),advanceCut:n(p.advanceCut,1,31),dailyVacation:n(p.dailyVacation,0,MAX),vacationDays:n(p.vacationDays,0,366),extraDays:n(p.extraDays,0,366),aidPercent:n(p.aidPercent,0,100000),aidIncluded:p.aidIncluded===true,includeBase:p.includeBase===true,allowances:arr(p.allowances,20).map(a=>({name:label(a.name),percent:n(a.percent,0,100000)})),leaves:arr(p.leaves,100).map(l=>({id:typeof l.id==='string'&&/^[a-zA-Z0-9-]{1,60}$/.test(l.id)?l.id:fail('Некорректный ID отпуска'),from:d(l.from),to:d(l.to),pay:d(l.pay),aid:l.aid===true,aidPay:l.aidPay?d(l.aidPay):d(l.pay)})),hours:{},norms:{},rates:{},actualAdvance:{},online:p.online!==false};
+ if(p.cycle)o.cycle={start:d(p.cycle.start),on:n(p.cycle.on,1,31),off:n(p.cycle.off,1,31),minutes:n(p.cycle.minutes,1,1440)};
+ if(o.week.length!==7||!o.cycle&&o.week.every(x=>!x)||o.tax+o.dues>=10000||o.salaryOffset<o.advanceOffset||o.salaryOffset===o.advanceOffset&&o.salaryDay<=o.advanceDay||new Set(o.leaves.map(l=>l.id)).size!==o.leaves.length)fail('Проверь график, удержания и порядок выплат');
+ o.premiumBase=[...new Set(o.premiumBase)].filter(i=>i<o.allowances.length);
+ for(const [k,v] of Object.entries(p.hours||{})){if(Object.keys(o.hours).length>=2000)fail('Слишком много исправлений часов');o.hours[d(k)]=n(v,0,1440)}
+ for(const [k,v] of Object.entries(p.actualAdvance||{})){if(!date(k+'-01')||Object.keys(o.actualAdvance).length>=1200)fail('Некорректный месяц аванса');o.actualAdvance[k]=n(v,0,MAX)}
+ for(const [k,v] of Object.entries(p.norms||{})){if(!date(k+'-01')||Object.keys(o.norms).length>=1200)fail('Некорректный месяц нормы');o.norms[k]=n(v,1,44640)}
+ for(const [k,v] of Object.entries(p.rates||{})){if(!date(k+'-01')||Object.keys(o.rates).length>=1200)fail('Некорректный месяц оклада');o.rates[k]=n(v,1,MAX)}
+ const usage=new Map(), aids=new Set();
+ const leaves=o.leaves.sort((a,b)=>a.from.localeCompare(b.from));
+ for(let i=0;i<leaves.length;i++){
+  const l=leaves[i];if(l.to<l.from||l.pay>l.from||Date.parse(l.to)-Date.parse(l.from)>366*DAY||i&&leaves[i-1].to>=l.from)fail('Проверь даты и пересечения отпусков');
+  for(let day=l.from;day<=l.to;day=add(day,1))if(!holiday(day)){const y=day.slice(0,4);usage.set(y,(usage.get(y)||0)+1)}
+  const y=l.from.slice(0,4);if(l.aid){if(aids.has(y))fail('Матпомощь уже выбрана для другого отпуска этого года');aids.add(y)}
+ }
+ for(const v of usage.values())if(v>o.vacationDays+o.extraDays)fail('Превышено доступное число дней отпуска');
+ return o;
+}
+function month(p,m,cal=bundled){
+ let norm=0,actual=0,first=0;
+ for(let d=m+'-01';d<=last(m);d=add(d,1)){
+  const planned=dayHours(d,p,cal);norm+=planned;
+  const absent=p.leaves.some(l=>d>=l.from&&d<=l.to);
+  const h=absent?0:(p.hours[d]??planned);actual+=h;if(+d.slice(-2)<=p.advanceCut)first+=h;
+ }
+ norm=p.norms?.[m]??norm; const rate=p.rates?.[m]??p.salary;
+ const wage=(h)=>{const base=roundRatio(rate,h,norm),extras=p.allowances.map(a=>pct(base,a.percent));return {base,extras,gross:base+extras.reduce((a,b)=>a+b,0)}};
+ const whole=wage(actual),part=wage(first);
+ const prem=pct(whole.base+p.premiumBase.reduce((a,i)=>a+whole.extras[i],0),p.premium);
+ const net=gross=>gross-pct(gross,p.tax)-pct(gross,p.dues);
+ return {norm,actual,base:whole.base,extras:whole.extras,gross:whole.gross,premium:prem,advance:net(part.gross),net:net(whole.gross),netPremium:net(prem),known:!!cal[+m.slice(0,4)]};
+}
+function previousWork(d,cal){for(let i=0;i<31;i++){if(status(d,cal).work)return d;d=add(d,-1)}return fail('Календарь не содержит рабочих дней')}
+function projection(p,asOf,through,cal=bundled,received={}){
+ const result=[], cache={};
+ const stats=m=>cache[m]??(cache[m]=month(p,m,cal));
+ const push=(id,name,nom,amount,minimum,note,category,earned)=>{if(amount>MAX||amount<0||!Number.isSafeInteger(amount))fail('Сумма зарплаты вне диапазона');const when=previousWork(nom,cal);if(amount&&when>=asOf&&when<=through&&when>=p.start)result.push({id,name,nom,date:when,amount,minimum:Math.min(amount,minimum),note,category,earned})};
+ for(let m=shift(asOf.slice(0,7),-1);m<=shift(through.slice(0,7),1);m=shift(m,1)){
+  const am=shift(m,-p.advanceOffset),sm=shift(m,-p.salaryOffset),pm=shift(m,-p.premiumOffset),a=stats(am),s=stats(sm),pr=stats(pm);
+  const advanceNom=nominal(m,p.advanceDay),salaryNom=nominal(m,p.salaryDay);
+  const advanceForSalary=nominal(shift(sm,p.advanceOffset),p.advanceDay),advanceDate=previousWork(advanceForSalary,cal);
+  const supplied=p.actualAdvance[sm]??received[sm], deducted=supplied??s.advance;
+  const netSalary=Math.max(0,s.net-deducted),expected=Math.max(0,s.net+pr.netPremium-deducted);
+  const salaryMin=p.includeBase&&s.known&&status(salaryNom,cal).known&&(supplied!=null||advanceDate>=asOf)?netSalary:0;
+  const anticipated=a.advance;
+  if(p.actualAdvance[am]==null&&received[am]==null)push('payroll-a-'+am,'Аванс',advanceNom,anticipated,p.includeBase&&a.known&&status(advanceNom,cal).known?anticipated:0,'Начисление за '+am,'Аванс',am);
+  push('payroll-s-'+sm,'Зарплата и премия',salaryNom,expected,salaryMin,'Зарплата за '+sm+' · премия за '+pm+' · аванс учтён '+(deducted/100).toFixed(2)+(supplied==null&&advanceDate<asOf?' · аванс оценочный, уточните фактический':'') ,'Зарплата',sm);
+ }
+ for(const l of p.leaves){let days=0;for(let d=l.from;d<=l.to;d=add(d,1))if(!holiday(d))days++;
+  const gross=days*p.dailyVacation,net=gross-pct(gross,p.tax)-pct(gross,p.dues);
+  push('payroll-v-'+l.id,'Отпускные',l.pay,net,0,'Оценка · '+days+' дней','Отпускные',l.from.slice(0,7));
+  if(l.aid){const grossAid=pct(p.salary,p.aidPercent);push('payroll-m-'+l.id,'Материальная помощь',l.aidPay||l.pay,grossAid-pct(grossAid,p.tax)-(p.aidIncluded?pct(grossAid,p.dues):0),0,'К отпуску '+l.from,'Материальная помощь',l.from.slice(0,7))}
+ }
+ return result.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+}
+function sync(state,asOf){
+ const p=state.settings.payroll, cal={...bundled,...(state.settings.payrollCalendar||{})};
+ const managed=r=>r.id.startsWith('payroll-');
+ const linked=new Map(state.tx.filter(t=>t.occurrence).map(t=>[t.occurrence,t]));
+ const protectedRule=r=>!!linked.get(r.id+':'+r.start)||!!state.overrides[r.id+':'+r.start];
+ const received={};
+ for(const r of state.rules.filter(managed)){const t=linked.get(r.id+':'+r.start);if(r.id.startsWith('payroll-a-')&&t?.kind==='income')received[r.id.slice(10)]=t.amount}
+ const old=new Map(state.rules.filter(managed).map(r=>[r.id,r]));
+ const keep=state.rules.filter(r=>!managed(r)||protectedRule(r)||r.start<asOf).filter(r=>!p?.enabled||!r.id.startsWith('payroll-a-')||p.actualAdvance[r.id.slice(10)]==null||linked.has(r.id+':'+r.start));
+ // Preserve manual/confirmed occurrences and dates; disable only unconfirmed future generated payments.
+ if(!p?.enabled){state.rules=keep.filter(r=>!managed(r)||linked.has(r.id+':'+r.start)||state.overrides[r.id+':'+r.start]?.historical||state.overrides[r.id+':'+r.start]?.skip);return;}
+ const items=projection(p,asOf,add(asOf,365),cal,received);
+ const kept=new Set(keep.map(r=>r.id));
+ for(const item of items){
+  if(kept.has(item.id)){
+   const r=old.get(item.id);
+   if(r&&!protectedRule(r)&&r.start>=asOf){r.amount=item.amount;r.minimum=item.minimum;r.note=item.note}
+   continue;
+  }
+  keep.push({id:item.id,name:item.name,kind:'income',amount:item.amount,minimum:item.minimum,account:p.account,category:item.category,note:item.note,start:item.date,frequency:'once',interval:1,weekend:'none',salary:item.id.startsWith('payroll-s-'),enabled:true,remind:0});
+  kept.add(item.id);
+ }
+ if(keep.length>300)fail('Слишком много планов. Уменьшите число правил перед включением расчёта зарплаты.');
+ state.rules=keep;
+}
+function validateCalendar(raw){
+ if(raw==null)return null;
+ if(typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).length>30)fail('Некорректный производственный календарь');
+ const out={};
+ for(const [year,v] of Object.entries(raw)){
+  if(!/^20\d\d$/.test(year)||!v||!Array.isArray(v.off)||!Array.isArray(v.short)||!v.work||Array.isArray(v.work))fail('Некорректный календарь');
+  const dates=a=>{if(a.length>366||new Set(a).size!==a.length||a.some(d=>typeof d!=='string'||!date(year+'-'+d)))fail('Некорректные даты календаря');return [...a].sort()};
+  const work={};for(const [k,d] of Object.entries(v.work)){if(!date(year+'-'+k)||!Number.isInteger(d)||d<1||d>5||v.off.includes(k)||holiday(year+'-'+k))fail('Некорректный перенос рабочего дня');work[k]=d}
+  out[year]={off:dates(v.off),short:dates(v.short),work};
+ }
+ return out;
+}
+return {status,dayHours,validate,month,projection,sync,validateCalendar,holiday,shift,add,last,bundled};
+});
