@@ -58,7 +58,7 @@ jobs:
           sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' 'system-images;android-${{ matrix.api }};default;x86_64'
           echo no | avdmanager create avd --force --name budget_qa --path "$ANDROID_AVD_HOME/budget_qa.avd" --package 'system-images;android-${{ matrix.api }};default;x86_64' --device ${{ matrix.device }}
           export ANDROID_SERIAL=emulator-5556
-          "$ANDROID_HOME/emulator/emulator" -avd budget_qa -port 5556 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 2048 -cores 2 >payroll-qa/emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd budget_qa -port 5556 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 3072 -cores 2 >payroll-qa/emulator.log 2>&1 &
           EMU=$!
           trap 'tail -80 payroll-qa/emulator.log; adb -s "$ANDROID_SERIAL" emu kill || true; if kill -0 "$EMU" 2>/dev/null; then kill "$EMU" || true; fi' EXIT
           for i in $(seq 1 36); do
@@ -84,6 +84,7 @@ jobs:
           sleep 5
           python tests/payroll-android.py before
           cp payroll-qa/android-baseline-amounts.json payroll-qa/stable-demo-amounts.json
+          adb shell am force-stop ru.familybudget.categories
           adb install --no-streaming "$RUNNER_TEMP/new.apk"
           adb shell am start -W -n ru.familybudget.categories.beta/ru.familybudget.simple.MainActivity
           sleep 5

@@ -8,8 +8,10 @@ def tree():
  return ET.fromstring(adb('shell','cat','/sdcard/beta.xml'))
 def wait(text):
  for i in range(12):
-  r=tree()
-  if text in ET.tostring(r,encoding='unicode'):return r
+  try:
+   r=tree()
+   if text in ET.tostring(r,encoding='unicode'):return r
+  except (subprocess.CalledProcessError,subprocess.TimeoutExpired,ET.ParseError):pass
   time.sleep(2)
  raise AssertionError(text)
 def amounts(r):
@@ -31,7 +33,9 @@ wait('Бюджет · ТЕСТ')
 subprocess.check_call(['python','tests/payroll-android.py','before'])
 subprocess.check_call(['python','tests/payroll-android.py','after'])
 # Erase synthetic beta data only; stable retains previously saved demo.
-adb('shell','pm','clear','ru.familybudget.categories.beta')
+adb('shell','am','force-stop','ru.familybudget.categories.beta')
+assert 'Success' in adb('shell','pm','clear','ru.familybudget.categories.beta').decode()
+time.sleep(5)
 start('ru.familybudget.categories.beta')
 wait('Открыть демо')
 start('ru.familybudget.categories')
