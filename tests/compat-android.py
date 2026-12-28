@@ -4,8 +4,14 @@ from pathlib import Path
 OUT=Path('compat-qa');OUT.mkdir(exist_ok=True)
 def adb(*args):return subprocess.check_output(['adb',*args],timeout=30)
 def tree():
- adb('shell','uiautomator','dump','/sdcard/payroll-window.xml')
- return ET.fromstring(adb('shell','cat','/sdcard/payroll-window.xml'))
+ for attempt in range(4):
+  try:
+   adb('shell','rm','-f','/sdcard/payroll-window.xml')
+   adb('shell','uiautomator','dump','/sdcard/payroll-window.xml')
+   return ET.fromstring(adb('shell','cat','/sdcard/payroll-window.xml'))
+  except (subprocess.CalledProcessError,subprocess.TimeoutExpired,ET.ParseError):
+   if attempt==3:raise
+   time.sleep(2)
 def xml_text(root):return ET.tostring(root,encoding='unicode')
 def visible(root):return [n.attrib.get('text','') for n in root.iter('node') if n.attrib.get('text')]
 def wait_for(text,seconds=40):
