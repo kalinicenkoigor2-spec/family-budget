@@ -21,7 +21,7 @@ public final class Reminder extends BroadcastReceiver {
    NotificationManager nm=c.getSystemService(NotificationManager.class);
    nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Обязательные платежи",NotificationManager.IMPORTANCE_DEFAULT));
    PendingIntent open=PendingIntent.getActivity(c,51,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-   Notification n=new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Семейный бюджет").setContentText("Проверьте запланированные операции").setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_SECRET).build();
+   Notification n=new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Бюджет · ТЕСТ").setContentText("Проверьте запланированные операции").setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_SECRET).build();
    try{nm.notify(52,n);}catch(SecurityException ignored){}
   }
   schedule(c);

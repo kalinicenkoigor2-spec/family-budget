@@ -504,7 +504,7 @@ function settings(){
  out+=card('Оформление','<div class="chips">'+[['system','Как на телефоне'],['light','Светлое'],['dark','Тёмное']].map(([k,v])=>chip('theme',v,k,current===k)).join('')+'</div>');
  out+=card('Защита',grouped(row('Блокировка по PIN',lock?'Включена':'Выключена','',btn('pin','Настроить','smallbtn outline')))+small('PIN ограничивает открытие приложения. Для пароля на файл выбери защищённую резервную копию.'));
  out+=card('Резервная копия и импорт','<div class="g2">'+btn('export-json','Сохранить JSON','','','')+btn('import-json','Восстановить JSON','outline')+btn('export-fbk','Защищённая копия','outline')+btn('import-fbk','Открыть защищённую','outline')+btn('export-csv','Экспорт CSV')+btn('import-csv','Импорт CSV','outline')+'</div><p class="empty">JSON и защищённая копия сохраняют все данные. Защищённый файл открывается только с его паролем; восстановить забытый пароль нельзя. CSV переносит операции.</p>');
- out+=rulesCard()+goalsCard()+loansCard()+card('О приложении',empty('Версия 1.3.0. Учёт без аккаунта и рекламы. Интернет используется только для обновления производственного календаря, если включено. Расчёт основан на внесённых данных, а не на остатках из банка.')+btn('wizard','Мастер настройки','outline full')+(state.accounts.some(a=>a.id.startsWith('demo-'))?btn('clear-demo','Удалить демоданные','danger full'):''));
+ out+=rulesCard()+goalsCard()+loansCard()+card('О приложении',empty('Версия 1.3.0-beta.1 (отдельная тестовая установка). Учёт без аккаунта и рекламы. Интернет используется только для обновления производственного календаря, если включено. Расчёт основан на внесённых данных, а не на остатках из банка.')+btn('wizard','Мастер настройки','outline full')+(state.accounts.some(a=>a.id.startsWith('demo-'))?btn('clear-demo','Удалить демоданные','danger full'):''));
  return out;
 }
 function accountForm(a){
@@ -789,7 +789,7 @@ function render(){
   setTimeout(()=>{if(lastNativeTheme===requestedTheme&&proto&&typeof proto.setTheme==='function')proto.setTheme(requestedTheme);},0);
  }
  const isWizard=!state.settings.done||page==='wizard';
- $('#top').innerHTML='<div><h1>'+e(isWizard?'Настройка бюджета':tabs[page]?.[0]||'Обзор')+'</h1><p class="sub">'+(isWizard?'Семейный бюджет · только на телефоне':page==='overview'?'Семейный бюджет · '+formatDate(today()):'Семейный бюджет')+'</p></div>'+(isWizard?'':iconBtn('new-expense','Быстрый расход','plus'));
+ $('#top').innerHTML='<div><h1>'+e(isWizard?'Настройка бюджета':tabs[page]?.[0]||'Обзор')+'</h1><p class="sub">'+(isWizard?'Бюджет · ТЕСТ · отдельные данные':page==='overview'?'Бюджет · ТЕСТ · '+formatDate(today()):'Бюджет · ТЕСТ')+'</p></div>'+(isWizard?'':iconBtn('new-expense','Быстрый расход','plus'));
  $('#nav').hidden=isWizard;
  $('#nav').innerHTML=isWizard?'':navMarkup();
  let html='';

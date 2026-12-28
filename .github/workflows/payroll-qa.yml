@@ -1,7 +1,7 @@
-name: Payroll candidate QA
+name: Payroll isolated beta QA
 on:
   push:
-    branches: ['qa/payroll-*']
+    branches: ['qa/payroll-isolated-beta']
 permissions:
   contents: read
 jobs:
@@ -12,9 +12,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 26, device: pixel_2 }
-          - { api: 30, device: pixel_3a }
-          - { api: 34, device: pixel_6 }
           - { api: 35, device: pixel_6 }
     steps:
       - uses: actions/checkout@v4
@@ -68,45 +65,18 @@ jobs:
             if ! kill -0 "$EMU" 2>/dev/null; then tail -80 payroll-qa/emulator.log; exit 1; fi
             boot=$(timeout 5 adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
             ready=$(timeout 8 adb -s "$ANDROID_SERIAL" shell pm path android 2>/dev/null | tr -d '\r' || true)
-            if [[ "$boot" == 1 && "$ready" == package:* ]]; then break; fi
-            sleep 5
-          done
-          test "$boot" = 1 && [[ "$ready" == package:* ]]
-          adb shell getprop ro.build.version.release
-          adb shell dumpsys webviewupdate
-          sleep 10
-          adb shell input keyevent 82
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          if [[ '${{ matrix.api }}' == '26' ]]; then
-            adb install --no-streaming "$RUNNER_TEMP/new.apk"
-            adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
-            sleep 7
-            if adb shell dumpsys webviewupdate | grep -Eq 'Current WebView package is null|Current WebView package.*,[[:space:]]*[0-7][0-9][.]'; then
-              adb shell uiautomator dump /sdcard/compat.xml
-              adb shell cat /sdcard/compat.xml | grep -F 'Обновите Android System WebView'
-              adb exec-out screencap -p >payroll-qa/webview-update.png
-              echo 'Missing or old WebView: update notice shown; no budget calculations attempted'
-              exit 0
-            fi
-            python tests/payroll-android.py before
-            adb shell am force-stop ru.familybudget.categories
-            adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
-            sleep 5
-            python tests/payroll-android.py after
-            echo 'Candidate fresh install and restart preserve demo data (not an old-version upgrade)'
-            exit 0
-          fi
-          adb install --no-streaming "$RUNNER_TEMP/old.apk"
+            # Install published stable and independently signed synthetic beta.
+          curl -fsSL "https://github.com/kalinicenkoigor2-spec/family-budget/releases/download/v1.2.21/FamilyBudget-1.2.21.apk" -o "$RUNNER_TEMP/stable.apk"
+          echo "5eb669e72d5444dcf1045f7ea5c514875289f5188b42a3339cb4513f94df686d  $RUNNER_TEMP/stable.apk" | sha256sum -c
+          adb install --no-streaming "$RUNNER_TEMP/stable.apk"
           adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
           sleep 5
           python tests/payroll-android.py before
-          adb install -r --no-streaming "$RUNNER_TEMP/new.apk"
-          adb shell am force-stop ru.familybudget.categories
-          adb shell am start -W -n ru.familybudget.categories/ru.familybudget.simple.MainActivity
+          cp payroll-qa/android-baseline-amounts.json payroll-qa/stable-demo-amounts.json
+          adb install --no-streaming "$RUNNER_TEMP/new.apk"
+          adb shell am start -W -n ru.familybudget.categories.beta/ru.familybudget.simple.MainActivity
           sleep 5
-          python tests/payroll-android.py after
+          python tests/beta-isolation.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

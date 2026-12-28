@@ -128,7 +128,7 @@ public final class MainActivity extends Activity {
   locked=true;getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   if(web!=null){web.onPause();if(web.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)web.getParent()).removeView(web);}
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setGravity(Gravity.CENTER_VERTICAL);layout.setPadding(dp(32),dp(28),dp(32),dp(28));
-  TextView title=new TextView(this);title.setText("Семейный бюджет");title.setTextSize(27);layout.addView(title);
+  TextView title=new TextView(this);title.setText("Бюджет · ТЕСТ");title.setTextSize(27);layout.addView(title);
   TextView note=new TextView(this);note.setText("Введите PIN, чтобы открыть бюджет");layout.addView(note);
   EditText e=pinBox();layout.addView(e);Button b=new Button(this);b.setText("Открыть");layout.addView(b);installView(layout);
   b.setOnClickListener(v->{long now=System.currentTimeMillis(),until=pin.getLong("blocked",0);if(until>now){note.setText("Повторите через "+((until-now+999)/1000)+" сек.");return;}String entered=e.getText().toString();e.setText("");if(matches(entered)){pin.edit().remove("attempts").remove("blocked").apply();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(e.getWindowToken(),0);build();}
@@ -164,7 +164,7 @@ public final class MainActivity extends Activity {
     String result="";HttpURLConnection conn=null;
     try{
      // Fixed public data endpoint: no account, identifiers, ledger or query parameters.
-     conn=(HttpURLConnection)new URL("https://raw.githubusercontent.com/kalinicenkoigor2-spec/family-budget/main/calendar/production.json").openConnection();
+     conn=(HttpURLConnection)new URL("https://raw.githubusercontent.com/kalinicenkoigor2-spec/family-budget/qa/payroll-calendar-20261228/calendar/production.json").openConnection();
      conn.setConnectTimeout(5000);conn.setReadTimeout(5000);conn.setInstanceFollowRedirects(false);
      conn.setRequestProperty("Accept","application/json");
      if(conn.getResponseCode()!=200)throw new IOException("Calendar HTTP");
@@ -188,7 +188,7 @@ public final class MainActivity extends Activity {
   @JavascriptInterface public void importFile(String kind){if(!"csv".equals(kind)&&!"json".equals(kind)&&!"fbk".equals(kind))return;runOnUiThread(()->{if(locked||picker)return;importKind=kind;picker=true;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");try{startActivityForResult(i,IMP);}catch(ActivityNotFoundException e){picker=false;status("Нет системного приложения «Файлы»");}});}
   @JavascriptInterface public String encryptBackup(String password,String body){if(locked)return "";try{return BackupCrypto.encrypt(password,body);}catch(Exception e){return "";}}
   @JavascriptInterface public String decryptBackup(String password,String body){if(locked)return "";try{return BackupCrypto.decrypt(password,body);}catch(Exception e){return "";}}
-  @JavascriptInterface public void exportFile(String kind,String body){if(!"csv".equals(kind)&&!"json".equals(kind)&&!"fbk".equals(kind))return;if(body==null||body.length()>IMPORT_MAX||body.getBytes(StandardCharsets.UTF_8).length>IMPORT_MAX){runOnUiThread(()->status("Архив слишком большой для сохранения"));return;}runOnUiThread(()->{if(locked||picker)return;exportBody=body;picker=true;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind.equals("json")?"application/json":kind.equals("fbk")?"application/octet-stream":"text/csv").putExtra(Intent.EXTRA_TITLE,"Семейный-бюджет-"+java.time.LocalDate.now()+"."+kind);try{startActivityForResult(i,EXP);}catch(ActivityNotFoundException e){picker=false;exportBody=null;status("Нет системного приложения «Файлы»");}});}
+  @JavascriptInterface public void exportFile(String kind,String body){if(!"csv".equals(kind)&&!"json".equals(kind)&&!"fbk".equals(kind))return;if(body==null||body.length()>IMPORT_MAX||body.getBytes(StandardCharsets.UTF_8).length>IMPORT_MAX){runOnUiThread(()->status("Архив слишком большой для сохранения"));return;}runOnUiThread(()->{if(locked||picker)return;exportBody=body;picker=true;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind.equals("json")?"application/json":kind.equals("fbk")?"application/octet-stream":"text/csv").putExtra(Intent.EXTRA_TITLE,"Семейный-бюджет-ТЕСТ-"+java.time.LocalDate.now()+"."+kind);try{startActivityForResult(i,EXP);}catch(ActivityNotFoundException e){picker=false;exportBody=null;status("Нет системного приложения «Файлы»");}});}
  }
  @Override protected void onActivityResult(int request,int result,Intent i){
   super.onActivityResult(request,result,i);if(request!=IMP&&request!=EXP)return;picker=false;
